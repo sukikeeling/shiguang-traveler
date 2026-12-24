@@ -54,8 +54,9 @@ body:not(.playing) #battHud,body:not(.playing) #battTip{opacity:0;visibility:hid
 .gbtn{min-width:38px;min-height:38px;border-radius:12px;border:1px solid rgba(255,217,143,.7);background:rgba(255,255,255,.14);color:#fff8ea;font-weight:900;font-size:12px;padding:4px 8px}
 .gbtn:active{transform:scale(.94)}
 #guideShow{display:none;position:absolute;left:78%;top:27%;transform:translate(-50%,-50%);z-index:6;padding:5px 11px;border-radius:999px;font-weight:900;font-size:11.5px;color:#fff8ea;white-space:nowrap}
-@keyframes guidePulse{0%,100%{outline:3px solid rgba(255,217,143,.95);outline-offset:2px;box-shadow:0 0 0 0 rgba(255,217,143,.75)}50%{outline:3px solid rgba(255,255,255,.95);outline-offset:5px;box-shadow:0 0 26px 6px rgba(255,217,143,.85)}}
-.guidePulse{animation:guidePulse 1.05s ease-in-out infinite!important;position:relative;z-index:7}
+@keyframes guidePulse{0%,100%{opacity:.4}50%{opacity:1}}
+.guidePulse{position:relative;z-index:7}
+.guidePulse::after,.slot.valid::after{content:"";position:absolute;inset:-5px;border:3px solid rgba(255,217,143,.95);border-radius:inherit;box-shadow:0 0 26px 6px rgba(255,217,143,.55);pointer-events:none;animation:guidePulse 1.05s ease-in-out infinite}
 #joy{position:absolute;left:39px;bottom:calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:132px;height:132px;border-radius:50%;z-index:6;touch-action:none;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.28),rgba(31,124,109,.34) 55%,rgba(44,79,142,.44));border:2px solid rgba(255,217,143,.75);box-shadow:0 12px 32px rgba(0,0,0,.35),inset 0 0 0 14px rgba(255,255,255,.06)}
 #joy:before,#joy:after{content:"";position:absolute;background:rgba(255,248,234,.35)}
 #joy:before{left:50%;top:10px;bottom:10px;width:1px}
@@ -73,7 +74,7 @@ body:not(.playing) #battHud,body:not(.playing) #battTip{opacity:0;visibility:hid
 #btnAct.pressed{transform:scale(.9)}
 .abtn:disabled{opacity:.45}
 #prompt{position:absolute;left:50%;bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);z-index:5;padding:5px 13px;border-radius:999px;font-weight:900;font-size:12.5px;line-height:1.3;text-align:center;max-width:min(92vw,540px);display:none}
-#toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);z-index:9;padding:5px 18px;border-radius:16px;font-size:13.5px;font-weight:900;text-align:center;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;min-width:min(310px,86vw);max-width:86vw;line-height:1.3}
+#toast{will-change:opacity,transform;position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);z-index:9;padding:5px 18px;border-radius:16px;font-size:13.5px;font-weight:900;text-align:center;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;min-width:min(310px,86vw);max-width:86vw;line-height:1.3}
 #toast small{font-size:11px}
 #toast.show{opacity:1;transform:translate(-50%,-60%)}
 #homeBanner{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.92);z-index:12;padding:8px 20px 7px;border-radius:16px;text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,transform .4s,visibility .4s;min-width:min(300px,78vw);max-width:86vw}
@@ -105,7 +106,7 @@ body:not(.playing) #battHud,body:not(.playing) #battTip{opacity:0;visibility:hid
 .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 .slot{min-height:66px;border-radius:14px;border:1.5px dashed rgba(255,217,143,.65);background:rgba(0,0,0,.22);color:#fff8ea;font-weight:800;font-size:12.5px;padding:6px}
 .slot.filled{border-style:solid;background:linear-gradient(150deg,rgba(213,155,68,.55),rgba(200,76,90,.5))}
-.slot.valid{animation:guidePulse 1.05s ease-in-out infinite;background:rgba(213,155,68,.34)}
+.slot.valid{position:relative;background:rgba(213,155,68,.34)}
 .slot.dim{opacity:.38}
 .goal{display:flex;gap:9px;align-items:flex-start;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.14);font-size:14px}
 .goal .dot{width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.15);font-size:13px}
@@ -136,7 +137,7 @@ body.driving #guide{opacity:0;visibility:hidden;pointer-events:none;transition:o
 #errBox textarea{margin-top:8px}
 #verTag{margin-top:10px;font-size:11.5px;font-weight:800;opacity:.85;letter-spacing:.04em}
 button:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffd98f;outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.guidePulse,.slot.valid{animation:none!important}#battHud.charging .bar i{animation:none}#toast,#homeBanner,#panel,#guide{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.guidePulse::after,.slot.valid::after{animation:none!important}#battHud.charging .bar i{animation:none}#toast,#homeBanner,#panel,#guide{transition:none!important}}
 @media (orientation:portrait) and (max-width:640px){body.playing #rotate{display:block;top:auto;bottom:360px}#hud{flex-wrap:wrap}#res{width:min(168px,44vw)}#clock{order:3;margin:0 auto;width:112px;min-width:112px}.chip{font-size:8.5px;padding:1px 2px}.tbtn{width:42px!important;height:42px!important;font-size:17px!important}#battHud{width:min(232px,72vw);bottom:calc(186px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}#battTip{bottom:calc(278px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}#prompt{bottom:calc(316px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}#minimap{width:96px;height:68px;top:118px}#guide{top:146px}#guideShow{top:202px}#guideText{font-size:12.5px}#targetDist{top:64px}#start{align-items:center;padding:10px}#startCard{max-height:94dvh;overflow-y:auto;padding:12px 16px}.feats span{font-size:11px;padding:4px 9px}#startCard h1{font-size:34px}}
 @media (max-width:760px){.chip{font-size:8.5px;padding:1px 2px}#clock{width:104px;min-width:104px;padding:4px 6px}#clock b{font-size:12px}#clock small{font-size:9px}.tbtn{min-width:40px;font-size:12px;padding:5px 7px}#battHud{width:min(232px,34vw)}#minimap{top:96px}}
 @media (max-height:480px){#guide{top:78px;padding:6px 10px}#guideText{font-size:12.5px}#guideText small{display:none}#battHud{padding:4px 9px 5px}#battHud small{font-size:9.5px}.bar{height:9px}#minimap{width:104px;height:74px;top:84px}#clock{padding:4px 6px}#clock b{font-size:12px}#clock small{font-size:9px}#toast{top:27%}}
@@ -4912,7 +4913,7 @@ three/build/three.module.js:
 <script>
 "use strict";
 /* 版本标识：游戏内显示 + 存档携带，玩的是哪一版一眼可查（分发门） */
-var GAME_VERSION='v19',WORLD_VERSION=1,SAVE_PREFIX='SLTR3.';
+var GAME_VERSION='v20',WORLD_VERSION=1,SAVE_PREFIX='SLTR3.';
 var fatalPause=false,errStreak=0,contextLost=false,autoSnapshot=null,autoSnapshotT=0;
 var REDUCED_MOTION=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 /* 错误框带恢复动作：导出存档码 / 继续尝试 / 重新开始，不再只剩一块红字 */
@@ -5148,22 +5149,50 @@ function padChord(){
 }
 
 /* ============ UI 工具 ============ */
-var toastTimer=null;
-function toast(msg,ms){var t=$('toast');t.innerHTML=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show');},ms||2600);}
+var toastTimer=null,toastMsg='';
+function toast(msg,ms){var t=$('toast');
+  if(msg!==toastMsg){toastMsg=msg;t.innerHTML=msg;}
+  if(!t.classList.contains('show'))t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show');},ms||2600);}
 var RES_KEYS=['wood','stone','metal','fiber','berry','mushroom','herb','sand','water','seed','veg','meal'];
+var resChips=null,resChipTxt={},resChipNeed={};
 function refreshRes(){
-  var html='',keys=RES_KEYS;
-  var need={};
+  var keys=RES_KEYS,need={};
   if(!hasWorkbench()&&!(S.owned.workbench>0)){if(S.inv.wood<6)need.wood=1;if(S.inv.stone<2)need.stone=1;}
-  for(var i=0;i<keys.length;i++){var k=keys[i];html+='<span class="chip'+(need[k]?' need':'')+'">'+RES_NAME[k]+' '+Math.floor(S.inv[k]||0)+'</span>';}
-  $('res').innerHTML=html;
+  if(!resChips){
+    var html='';for(var j=0;j<keys.length;j++)html+='<span class="chip"></span>';
+    $('res').innerHTML=html;resChips=$('res').children;
+  }
+  for(var i=0;i<keys.length;i++){var k=keys[i];
+    var txt=RES_NAME[k]+' '+Math.floor(S.inv[k]||0);
+    if(resChipTxt[k]!==txt){resChipTxt[k]=txt;resChips[i].textContent=txt;}
+    var nd=!!need[k];
+    if(resChipNeed[k]!==nd){resChipNeed[k]=nd;resChips[i].classList.toggle('need',nd);}
+  }
+}
+/* 采集 UI 合并队列：点击/按住采集只改状态+粒子+音效，资源栏与引导的 DOM
+   刷新合并到本帧渲染之后一次完成，连采多次也只写一遍，不再在输入事件与
+   模拟步里同步重建 DOM 顶掉帧（反馈延迟至多一帧，肉眼无感） */
+var collectUiDirty=false;
+function queueCollectUi(){collectUiDirty=true;}
+function flushCollectUi(){
+  if(!collectUiDirty)return;collectUiDirty=false;
+  refreshRes();updateGuide(true);
 }
 
 /* ============ 互动 ============ */
+var nodeReadyVer=0,_nnCache={key:'',ver:-1,cx:0,cy:0,node:null};
 function nearestNodeOfType(types,maxD){
-  var v=S.van,best=null,bd=(maxD||1e9)*(maxD||1e9);
+  var v=S.van;
+  /* 引导目标缓存：车在同一小格内、节点就绪状态没变时不重扫全部 ~900 节点；
+     采集/重生时 nodeReadyVer 自增使缓存失效，箭头目标始终指向就绪节点 */
+  var cx=Math.floor(v.x/110),cy=Math.floor(v.y/110),ck=types.join(',');
+  if(!maxD&&_nnCache.key===ck&&_nnCache.ver===nodeReadyVer&&_nnCache.cx===cx&&_nnCache.cy===cy)
+    return _nnCache.node;
+  var best=null,bd=(maxD||1e9)*(maxD||1e9);
   for(var i=0;i<nodes.length;i++){var n=nodes[i];if(!n.ready||types.indexOf(n.type)<0)continue;
     var d=dist2(v.x,v.y,n.x,n.y);if(d<bd){bd=d;best=n;}}
+  if(!maxD)_nnCache={key:ck,ver:nodeReadyVer,cx:cx,cy:cy,node:best};
   return best;
 }
 function interactRadius(){return 58;}
@@ -5194,23 +5223,23 @@ function doInteract(fromHold){
   var v=S.van;
   if(it.kind==='node'){
     var n=it.node,d=NODE_DEF[n.type];
-    n.ready=false;n.timer=d.respawn;setNodeVisible(n,false);
+    n.ready=false;n.timer=d.respawn;nodeReadyVer++;setNodeVisible(n,false);
     S.inv[d.res]+=d.amt;S.stats.collect++;
     var extra='';
     if((n.type==='flower'||n.type==='herb')&&Math.random()<.45){S.inv.seed++;extra='，还捡到 🌱种子×1';}
     toast(d.icon+' 采集 +'+d.amt+' '+RES_NAME[d.res]+extra);
-    burst3(n.x,n.y,1.6,0xffd98f,16,2.6);chime(660);refreshRes();updateGuide(true);
+    burst3(n.x,n.y,1.6,0xffd98f,16,2.6);chime(660);queueCollectUi();
   }else if(it.kind==='pet'){
     var p=it.pet;
     if(S.inv.berry<2){if(fromHold)return;toast(p.icon+' '+p.name+' 眼巴巴看着你…<br><small>采集浆果丛攒 2 颗🫐再来哄它上车</small>');return;}
     S.inv.berry-=2;p.adopted=true;S.mood+=10;
-    toast(p.icon+' '+p.name+' 上车啦！从此旅途有伴 💛');burst3(p.x,p.y,1.2,0xe9c2c8,28,2.8);chime(880);refreshRes();updateGuide(true);
+    toast(p.icon+' '+p.name+' 上车啦！从此旅途有伴 💛');burst3(p.x,p.y,1.2,0xe9c2c8,28,2.8);chime(880);queueCollectUi();
   }else if(it.kind==='bridge'){
     if(!S.inv.bridgekit){if(fromHold)return;toast('🌉 桥面断了<br><small>背包→制作「修桥材料包」（木14·石8·金属4）再来</small>');openPanel('craft');return;}
     S.inv.bridgekit=0;S.bridgeDone=true;BRIDGE.repaired=true;S.mood+=15;refreshBridge();
-    toast('🌉 桥修好了！河东枫林与沙丘向你敞开 🍁',3400);burst3(riverX(BRIDGE.y),BRIDGE.y,2.4,0xffd98f,70,5);chime(523);refreshRes();updateGuide(true);
+    toast('🌉 桥修好了！河东枫林与沙丘向你敞开 🍁',3400);burst3(riverX(BRIDGE.y),BRIDGE.y,2.4,0xffd98f,70,5);chime(523);queueCollectUi();
   }else if(it.kind==='water'){
-    S.inv.water+=3;toast('💧 取水 +3，溪水清甜');burst3(v.x,v.y,1,0x8fd0e8,18,2.4);chime(740);refreshRes();
+    S.inv.water+=3;toast('💧 取水 +3，溪水清甜');burst3(v.x,v.y,1,0x8fd0e8,18,2.4);chime(740);queueCollectUi();
   }
 }
 
@@ -5353,7 +5382,7 @@ function updateGuide(force){
   var g=computeGuide();
   guideTarget=g.target;
   var key=g.key+'|'+g.text;
-  if(force||key!==lastGuideKey){
+  if(key!==lastGuideKey){
     lastGuideKey=key;
     $('guideBadge').textContent=g.badge;
     $('guideText').innerHTML=g.text+'<small>'+g.sub+'</small>';
@@ -5362,8 +5391,10 @@ function updateGuide(force){
   }
   if(S.started&&!S.guideHidden)setHighlight(g.highlight);
   else setHighlight(null);
-  $('guide').style.display=(S.started&&!S.guideHidden)?'flex':'none';
-  $('guideShow').style.display=(S.started&&S.guideHidden)?'block':'none';
+  var gd=(S.started&&!S.guideHidden)?'flex':'none';
+  if($('guide').style.display!==gd)$('guide').style.display=gd;
+  var gs=(S.started&&S.guideHidden)?'block':'none';
+  if($('guideShow').style.display!==gs)$('guideShow').style.display=gs;
 }
 
 /* ============ Three.js 场景 ============ */
@@ -5746,7 +5777,15 @@ function chunkedDecor(geo,material,items,shadow,receive){
     });
   });
 })();
-function setNodeVisible(n,visible){
+var instPartialOK=false; /* 首帧渲染后才启用局部上传，建世界阶段走整块 */
+function markInstDirty(mesh,index,itemSize,full){
+  var attr=itemSize===16?mesh.instanceMatrix:mesh.instanceColor;
+  if(!attr)return;
+  if(full){if(attr.clearUpdateRanges)attr.clearUpdateRanges();}
+  else if(instPartialOK&&attr.addUpdateRange)attr.addUpdateRange(index*itemSize,itemSize);
+  attr.needsUpdate=true;
+}
+function setNodeVisible(n,visible,full){
   var defs=nodeMeshes[n.type];if(!defs)return;
   var baseY=terrainH(n.x,n.y);
   defs.forEach(function(d){
@@ -5760,12 +5799,13 @@ function setNodeVisible(n,visible){
     _m4.compose(_pv,_q,_sv);
     var mesh=d.meshes[n.instChunk];if(!mesh)return;
     mesh.setMatrixAt(n.instIndex,_m4);
-    mesh.instanceMatrix.needsUpdate=true;
-    if(d.colorFn){_col.setHex(d.colorFn(n));mesh.setColorAt(n.instIndex,_col);
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
+    markInstDirty(mesh,n.instIndex,16,full);
+    /* 隐藏时颜色不可见，不写颜色缓冲；显示时才写（季节色在此刷新） */
+    if(visible&&d.colorFn){_col.setHex(d.colorFn(n));mesh.setColorAt(n.instIndex,_col);
+      markInstDirty(mesh,n.instIndex,3,full);}
   });
 }
-function refreshNodeColors(){nodes.forEach(function(n){if(n.ready)setNodeVisible(n,true);});}
+function refreshNodeColors(){nodes.forEach(function(n){if(n.ready)setNodeVisible(n,true,true);});}
 /* 草丛与野花点缀（纯装饰，实例化） */
 (function decor(){
   var N=1400,items=[];
@@ -6112,7 +6152,7 @@ pets.forEach(function(p){p.obj=makePet(p);});
 var PMAX=900,pGeo=new THREE.BufferGeometry();
 var pPos=new Float32Array(PMAX*3),pCol=new Float32Array(PMAX*3),
     pSize=new Float32Array(PMAX),pAlpha=new Float32Array(PMAX);
-var particles=[],pCursor=0;
+var particles=[],pCursor=0,pAlive=0,pColorDirty=false;
 pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3).setUsage(THREE.DynamicDrawUsage));
 pGeo.setAttribute('aColor',new THREE.BufferAttribute(pCol,3).setUsage(THREE.DynamicDrawUsage));
 pGeo.setAttribute('aSize',new THREE.BufferAttribute(pSize,1).setUsage(THREE.DynamicDrawUsage));
@@ -6131,6 +6171,7 @@ for(var pi0=0;pi0<PMAX;pi0++){particles.push({life:0,max:1,x:0,y:-80,z:0,vx:0,vy
 var _pc=new THREE.Color();
 function spawnP3(x,y,z,vx,vy,vz,life,color,size,grav){
   var p=particles[pCursor];var idx=pCursor;pCursor=(pCursor+1)%PMAX;
+  if(p.life<=0)pAlive++;pColorDirty=true;
   p.x=x;p.y=y;p.z=z;p.vx=vx;p.vy=vy;p.vz=vz;p.life=life;p.max=life;p.size=size;p.grav=grav||0;
   _pc.setHex(color);
   pCol[idx*3]=_pc.r;pCol[idx*3+1]=_pc.g;pCol[idx*3+2]=_pc.b;
@@ -6144,17 +6185,23 @@ function burst3(lx,ly,h,color,n,spd){
   }
 }
 function updateParticles(dt){
+  if(pAlive===0)return; /* 无存活粒子：零循环零上传（旧版每帧全量上传 900 粒子四组属性） */
+  var alive=0;
   for(var i=0;i<PMAX;i++){
     var p=particles[i];
     if(p.life>0){
-      p.life-=dt;p.vy-=p.grav*dt;
+      p.life-=dt;
+      if(p.life<=0){pAlpha[i]=0;pPos[i*3+1]=-80;continue;}
+      alive++;
+      p.vy-=p.grav*dt;
       p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
       pPos[i*3]=p.x;pPos[i*3+1]=p.y;pPos[i*3+2]=p.z;
       pSize[i]=p.size;pAlpha[i]=clamp(p.life/p.max,0,1)*0.95;
-    }else{pAlpha[i]=0;pPos[i*3+1]=-80;}
+    }
   }
+  pAlive=alive;
   pGeo.attributes.position.needsUpdate=true;
-  pGeo.attributes.aColor.needsUpdate=true;
+  if(pColorDirty){pGeo.attributes.aColor.needsUpdate=true;pColorDirty=false;}
   pGeo.attributes.aSize.needsUpdate=true;
   pGeo.attributes.aAlpha.needsUpdate=true;
 }
@@ -6295,7 +6342,7 @@ function step(dt){
   }
 
   for(var i2=0;i2<nodes.length;i2++){var nd=nodes[i2];
-    if(!nd.ready){nd.timer-=dt;if(nd.timer<=0){nd.ready=true;setNodeVisible(nd,true);}}}
+    if(!nd.ready){nd.timer-=dt;if(nd.timer<=0){nd.ready=true;nodeReadyVer++;setNodeVisible(nd,true);}}}
 
   var growRate=(0.5+daylight())*(S.weather==='rain'?1.5:1)*(S.season===3?0.45:1);
   var plotCap=placedCount('planter')*2; /* 卸下种植箱的地块暂停生长，装回继续，不凭空长 */
@@ -6603,19 +6650,21 @@ function drawMinimap(){
   mmx.restore();
 }
 var hudT=0,fpsCount=0,fpsT=0,fpsVal=0,qualityLabel='画质高';
+function setText(el,txt){if(el._t!==txt){el._t=txt;el.textContent=txt;}}
+function setHtml(el,html){if(el._t!==html){el._t=html;el.innerHTML=html;}}
 function refreshHUD(dt){
   hudT-=dt;fpsCount++;fpsT+=dt;
   if(fpsT>=0.5){fpsVal=Math.round(fpsCount/fpsT);fpsCount=0;fpsT=0;}
   if(hudT>0)return;hudT=0.22;
   var hour=Math.floor(S.time*24),min=Math.floor((S.time*24-hour)*60);
   var phase=S.time<0.22?'深夜':S.time<0.34?'清晨':S.time<0.58?'白天':S.time<0.72?'黄昏':'夜晚';
-  $('clockMain').textContent=SEASONS[S.season]+'天 · 第'+S.day+'天 '+phase+' '+(hour<10?'0':'')+hour+':'+(min<10?'0':'')+min;
-  $('clockSub').innerHTML=BIOME_NAME[biomeAt(S.van.x,S.van.y)]+' · '+WEATHERS[S.weather]+' · <span class="fpsVal">FPS '+(fpsVal||'--')+'</span>';
-  $('fpsPill').textContent='FPS '+(fpsVal||'--')+(displayHz?' · '+displayHz+'Hz':'')+' · '+qualityLabel;
+  setText($('clockMain'),SEASONS[S.season]+'天 · 第'+S.day+'天 '+phase+' '+(hour<10?'0':'')+hour+':'+(min<10?'0':'')+min);
+  setHtml($('clockSub'),BIOME_NAME[biomeAt(S.van.x,S.van.y)]+' · '+WEATHERS[S.weather]+' · <span class="fpsVal">FPS '+(fpsVal||'--')+'</span>');
+  setText($('fpsPill'),'FPS '+(fpsVal||'--')+(displayHz?' · '+displayHz+'Hz':'')+' · '+qualityLabel);
   var pct=Math.round(S.battery/battMax()*100);
-  $('battPct').textContent=S.battery.toFixed(0)+'/'+battMax()+' · '+pct+'%';
-  $('battBar').style.width=pct+'%';
-  $('speedo').textContent=Math.round(Math.abs(S.van.speed)*0.18)+' km/h';
+  setText($('battPct'),S.battery.toFixed(0)+'/'+battMax()+' · '+pct+'%');
+  if($('battBar')._w!==pct){$('battBar')._w=pct;$('battBar').style.width=pct+'%';}
+  setText($('speedo'),Math.round(Math.abs(S.van.speed)*0.18)+' km/h');
   var er=energyRates();
   var bh=$('battHud');
   bh.classList.toggle('charging',!boostActive&&netCharge>0.05&&S.battery<battMax()-0.5);
@@ -6625,20 +6674,20 @@ function refreshHUD(dt){
     +(er.wind>0.05?' · 🌀风+'+er.wind.toFixed(1):'')
     +(er.hydro>0.05?' · 💧水+'+er.hydro.toFixed(1):'');
   if(boostActive)
-    $('energyInfo').textContent='🚀 飞驰中 · 耗电 '+Math.max(0,-netCharge).toFixed(1)+'/s'+genTxt;
+    setText($('energyInfo'),'🚀 飞驰中 · 耗电 '+Math.max(0,-netCharge).toFixed(1)+'/s'+genTxt);
   else if(boostLocked)
-    $('energyInfo').textContent=er.dl>0.08
+    setText($('energyInfo'),er.dl>0.08
       ?'☀️ 阳光充电恢复中 +'+Math.max(0,netCharge).toFixed(1)+'/s · 到 15% 可再加速'+genTxt
       :(S.parked?'🌙 驻车恢复中 +'+Math.max(0,netCharge).toFixed(1)+'/s · 到 15% 可再加速'+genTxt
-        :'🌙 夜晚没阳光 · 点「驻车」休息恢复电量');
+        :'🌙 夜晚没阳光 · 点「驻车」休息恢复电量'));
   else if(netCharge>0.05)
-    $('energyInfo').textContent=(er.dl>0.08?'☀️ 阳光充电中 +':'🌙 驻车恢复中 +')+netCharge.toFixed(1)+'/s'+genTxt;
+    setText($('energyInfo'),(er.dl>0.08?'☀️ 阳光充电中 +':'🌙 驻车恢复中 +')+netCharge.toFixed(1)+'/s'+genTxt);
   else if(er.dl<=0.08&&!S.parked)
-    $('energyInfo').textContent='🌙 夜晚不充电 · 驻车休息恢复电量'+genTxt;
+    setText($('energyInfo'),'🌙 夜晚不充电 · 驻车休息恢复电量'+genTxt);
   else
-    $('energyInfo').textContent='⚡ 电量充足 · 按住「加速」飞驰'+genTxt;
+    setText($('energyInfo'),'⚡ 电量充足 · 按住「加速」飞驰'+genTxt);
   var petTxt=pets.filter(function(p){return p.adopted;}).map(function(p){return p.icon+p.name;}).join(' ');
-  $('moodInfo').textContent='💛 治愈值 '+Math.floor(S.mood)+' · 明信片 '+S.postcards+'/6'+(petTxt?' · '+petTxt:'');
+  setText($('moodInfo'),'💛 治愈值 '+Math.floor(S.mood)+' · 明信片 '+S.postcards+'/6'+(petTxt?' · '+petTxt:''));
   /* 加速/驻车按钮文案随状态变（按下反馈只有缩小，不变色） */
   var boostLabel=boostActive?'飞驰中<small>松开停加速</small>'
     :boostLocked?'恢复中<small>15% 可再加速</small>':'加速<small>按住 · 耗电</small>';
@@ -6649,16 +6698,16 @@ function refreshHUD(dt){
     :(er.dl<=0.08&&(boostLocked||pct<=25)?'驻车<small>休息恢复电量</small>':'驻车<small>休息看风景</small>');
   if($('btnPark').dataset.label!==parkLabel){$('btnPark').dataset.label=parkLabel;$('btnPark').innerHTML=parkLabel;}
   var it=S.started?nearestInteract():null,pr=$('prompt');
-  if(it&&!panelOpen){pr.style.display='block';pr.textContent=interactLabel(it);}
-  else pr.style.display='none';
+  if(it&&!panelOpen){if(pr.style.display!=='block')pr.style.display='block';setText(pr,interactLabel(it));}
+  else if(pr.style.display!=='none')pr.style.display='none';
   var actLabel=it?interactLabel(it).split('·')[0]+'<small>按住边开边采</small>':'采集<small>按住边开边采</small>';
   if($('btnAct').dataset.label!==actLabel){$('btnAct').dataset.label=actLabel;$('btnAct').innerHTML=actLabel;}
   document.body.classList.toggle('driving',S.started&&Math.abs(S.van.speed)>80&&!panelOpen);
   if(guideTarget&&S.started&&!S.guideHidden){
     var d=Math.hypot(guideTarget.x-S.van.x,guideTarget.y-S.van.y)/10;
-    $('targetDist').style.display='block';
-    $('targetDist').textContent='◎ '+d.toFixed(1)+' m';
-  }else $('targetDist').style.display='none';
+    if($('targetDist').style.display!=='block')$('targetDist').style.display='block';
+    setText($('targetDist'),'◎ '+d.toFixed(1)+' m');
+  }else if($('targetDist').style.display!=='none')$('targetDist').style.display='none';
   updateGuide(false);
   drawMinimap();
 }
@@ -7184,6 +7233,16 @@ function runSmokeTests(){
   t('采集半径定版 58',function(){
     if(interactRadius()!==58)throw new Error('采集半径被改动');
   });
+  t('采集 UI 合并刷新',function(){
+    queueCollectUi();queueCollectUi();flushCollectUi();
+    if(collectUiDirty)throw new Error('采集 UI 队列未清空');
+    if(!resChips||resChips.length!==RES_KEYS.length)throw new Error('资源芯片未建齐');
+    var chip0=resChips[0];
+    S.inv.wood+=3;refreshRes();
+    if(resChips[0]!==chip0)throw new Error('资源芯片被重建（应差分更新）');
+    if(resChips[0].textContent.indexOf(String(Math.floor(S.inv.wood)))<0)throw new Error('资源芯片数值未更新');
+    S.inv.wood-=3;refreshRes();
+  });
   try{importSave(snapshot);}catch(e){}
   window.__smokeResults=results;
   if(window.console)console.log('[拾光旅人冒烟测试]\n'+results.join('\n'));
@@ -7559,6 +7618,8 @@ function frame(now){
     updateLOD(dt);
     if(frameNo%2===0)renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);
+    instPartialOK=true;
+    flushCollectUi(); /* 采集 DOM 合并在渲染后一次写完，不顶帧 */
     refreshHUD(dt);
     errStreak=0;
   }catch(err){
