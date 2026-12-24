@@ -2449,9 +2449,12 @@ function frame(now){
     var dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
     var tNow=now/1000;
     if(S.started){
-      acc+=dt;var stepDt=1/60,guard=0;
-      while(acc>=stepDt&&guard<4){step(stepDt);acc-=stepDt;guard++;}
-      if(guard>=4)acc=0;
+      /* 模拟步长 1/90 跟上高刷屏：渲染本就不锁帧，旧 1/60 步长让车身运动
+         每秒只更新 60 次，90Hz 屏上看着像锁 60 帧。step 内全部按 dt 缩放，
+         车速/电量/采集节奏不变；guard 上限防卡顿后追赶螺旋，保稳定 */
+      acc+=dt;var stepDt=1/90,guard=0;
+      while(acc>=stepDt&&guard<6){step(stepDt);acc-=stepDt;guard++;}
+      if(guard>=6)acc=0;
       if(soundOn){padTimer-=dt;if(padTimer<=0){padTimer=5.2;padChord();}}
     }else{
       /* 开始画面：缓慢环绕露营车，活的 3D 场景 */
