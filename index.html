@@ -25,8 +25,6 @@ button{font-family:inherit;cursor:pointer}
 #topbtns{display:flex;gap:6px;pointer-events:auto}
 .tbtn{min-width:44px;min-height:44px;border-radius:14px;border:1px solid rgba(255,217,143,.6);background:linear-gradient(145deg,rgba(44,79,142,.72),rgba(108,74,121,.72));color:#fff8ea;font-weight:800;font-size:13px;padding:6px 10px}
 .tbtn:active{transform:scale(.96)}
-#resLive{position:absolute;top:204px;right:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:min(196px,34vw);padding:5px 6px;z-index:5;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
-#resLive.show{opacity:1;visibility:visible}
 #minimap{position:absolute;top:104px;right:10px;width:132px;height:94px;border-radius:14px;border:1px solid rgba(255,217,143,.65);box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:4;background:#7fb069}
 #battHud{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(232px,30vw);padding:5px 10px 6px;z-index:6;border-radius:14px;pointer-events:none}
 #battHud .row{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;font-weight:900;gap:6px;white-space:nowrap}
@@ -124,9 +122,9 @@ body.driving #clock,body.driving #guide{opacity:0;visibility:hidden;pointer-even
 #res,#minimap,#clock,#guide{transition:opacity .5s,visibility .5s}
 #fpsPill{position:absolute;left:12px;bottom:calc(168px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:6;font-size:11px;font-weight:800;color:#ffd98f;text-shadow:0 1px 6px rgba(60,40,10,.8);pointer-events:none}
 #errBox{display:none;position:absolute;left:12px;right:12px;bottom:12px;z-index:50;padding:12px 16px;border-radius:14px;background:rgba(120,30,30,.92);border:1px solid #ffb3a3;font-size:13px;line-height:1.6;white-space:pre-wrap}
-@media (orientation:portrait) and (max-width:640px){#resLive{top:192px;width:min(178px,46vw)}body.playing #rotate{display:block;top:auto;bottom:360px}#clock{display:none}#res{width:min(178px,46vw)}.chip{font-size:8.5px;padding:1px 2px}.tbtn{width:42px!important;height:42px!important;font-size:17px!important}#battHud{width:min(232px,72vw);bottom:calc(186px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}#battTip{bottom:calc(278px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}#prompt{bottom:calc(316px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}#minimap{width:96px;height:68px;top:118px}#guide{top:118px}#guideShow{top:202px}#guideText{font-size:12.5px}#targetDist{top:64px}#start{align-items:center;padding:10px}#startCard{max-height:94dvh;overflow-y:auto;padding:12px 16px}.feats span{font-size:11px;padding:4px 9px}#startCard h1{font-size:34px}}
+@media (orientation:portrait) and (max-width:640px){body.playing #rotate{display:block;top:auto;bottom:360px}#clock{display:none}#res{width:min(178px,46vw)}.chip{font-size:8.5px;padding:1px 2px}.tbtn{width:42px!important;height:42px!important;font-size:17px!important}#battHud{width:min(232px,72vw);bottom:calc(186px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}#battTip{bottom:calc(278px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}#prompt{bottom:calc(316px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}#minimap{width:96px;height:68px;top:118px}#guide{top:118px}#guideShow{top:202px}#guideText{font-size:12.5px}#targetDist{top:64px}#start{align-items:center;padding:10px}#startCard{max-height:94dvh;overflow-y:auto;padding:12px 16px}.feats span{font-size:11px;padding:4px 9px}#startCard h1{font-size:34px}}
 @media (max-width:760px){.chip{font-size:8.5px;padding:1px 2px}#clock{width:104px;min-width:104px;padding:4px 6px}#clock b{font-size:12px}#clock small{font-size:9px}.tbtn{min-width:40px;font-size:12px;padding:5px 7px}#battHud{width:min(232px,34vw)}#minimap{top:96px}}
-@media (max-height:480px){#resLive{top:164px}#guide{top:78px;padding:6px 10px}#guideText{font-size:12.5px}#guideText small{display:none}#battHud{padding:4px 9px 5px}#battHud small{font-size:9.5px}.bar{height:9px}#minimap{width:104px;height:74px;top:84px}#clock{padding:4px 6px}#clock b{font-size:12px}#clock small{font-size:9px}#toast{top:27%}}
+@media (max-height:480px){#guide{top:78px;padding:6px 10px}#guideText{font-size:12.5px}#guideText small{display:none}#battHud{padding:4px 9px 5px}#battHud small{font-size:9.5px}.bar{height:9px}#minimap{width:104px;height:74px;top:84px}#clock{padding:4px 6px}#clock b{font-size:12px}#clock small{font-size:9px}#toast{top:27%}}
 </style>
 </head>
 <body>
@@ -155,7 +153,6 @@ body.driving #clock,body.driving #guide{opacity:0;visibility:hidden;pointer-even
 </div>
 <div id="battTip"></div>
 <canvas id="minimap" width="264" height="188"></canvas>
-<div id="resLive" class="glass" aria-label="采集材料实时表"></div>
 <div id="rotate" class="glass">📱 横过来，全屏开车更舒服</div>
 <div id="guide" class="glass">
   <div id="guideBadge">新手引导 1/4</div>
@@ -406,10 +403,7 @@ function refreshRes(){
   if(!hasWorkbench()&&!(S.owned.workbench>0)){if(S.inv.wood<6)need.wood=1;if(S.inv.stone<2)need.stone=1;}
   for(var i=0;i<keys.length;i++){var k=keys[i];html+='<span class="chip'+(need[k]?' need':'')+'">'+RES_NAME[k]+' '+S.inv[k]+'</span>';}
   $('res').innerHTML=html;
-  $('resLive').innerHTML=html;
 }
-var resLiveTimer=null;
-function showResLive(){var el=$('resLive');el.classList.add('show');clearTimeout(resLiveTimer);resLiveTimer=setTimeout(function(){el.classList.remove('show');},3000);}
 
 /* ============ 互动 ============ */
 function nearestNodeOfType(types,maxD){
@@ -451,7 +445,7 @@ function doInteract(fromHold){
     var extra='';
     if((n.type==='flower'||n.type==='herb')&&Math.random()<.45){S.inv.seed++;extra='，还捡到 🌱种子×1';}
     toast(d.icon+' 采集 +'+d.amt+' '+RES_NAME[d.res]+extra);
-    burst3(n.x,n.y,1.6,0xffd98f,16,2.6);chime(660);refreshRes();showResLive();updateGuide(true);
+    burst3(n.x,n.y,1.6,0xffd98f,16,2.6);chime(660);refreshRes();updateGuide(true);
   }else if(it.kind==='pet'){
     var p=it.pet;
     if(S.inv.berry<2){if(fromHold)return;toast(p.icon+' '+p.name+' 眼巴巴看着你…<br><small>采集浆果丛攒 2 颗🫐再来哄它上车</small>');return;}
@@ -462,7 +456,7 @@ function doInteract(fromHold){
     S.inv.bridgekit=0;S.bridgeDone=true;BRIDGE.repaired=true;S.mood+=15;refreshBridge();
     toast('🌉 桥修好了！河东枫林与沙丘向你敞开 🍁',3400);burst3(riverX(BRIDGE.y),BRIDGE.y,2.4,0xffd98f,70,5);chime(523);refreshRes();updateGuide(true);
   }else if(it.kind==='water'){
-    S.inv.water+=3;toast('💧 取水 +3，溪水清甜');burst3(v.x,v.y,1,0x8fd0e8,18,2.4);chime(740);refreshRes();showResLive();
+    S.inv.water+=3;toast('💧 取水 +3，溪水清甜');burst3(v.x,v.y,1,0x8fd0e8,18,2.4);chime(740);refreshRes();
   }
 }
 
@@ -494,7 +488,7 @@ var camOrbit={yaw:0,pitch:0,dragging:false,lastT:0};
 })();
 window.addEventListener('keydown',function(e){
   keys[e.key.toLowerCase()]=true;
-  if(e.key==='e'||e.key==='E'||e.key===' '){showResLive();doInteract();}
+  if(e.key==='e'||e.key==='E'||e.key===' '){doInteract();}
   if(e.key==='b'||e.key==='B')openPanel('build');
   if(e.key==='c'||e.key==='C')cycleCam();
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].indexOf(e.key)>=0)e.preventDefault();
@@ -2257,7 +2251,7 @@ function updateTreehouse(dt,tNow){
 (function(){
   var actBtn=$('btnAct'),lastPointerAct=0;
   actBtn.addEventListener('pointerdown',function(e){
-    e.preventDefault();actHeld=true;actCooldown=0.45;lastPointerAct=performance.now();showResLive();
+    e.preventDefault();actHeld=true;actCooldown=0.45;lastPointerAct=performance.now();
     actBtn.classList.add('pressed');doInteract(false);
   });
   ['pointerup','pointerleave','pointercancel'].forEach(function(ev){
