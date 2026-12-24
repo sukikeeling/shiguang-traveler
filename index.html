@@ -598,9 +598,11 @@ function updateGuide(force){
 }
 
 /* ============ Three.js 场景 ============ */
-var renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-var maxPR=Math.min(window.devicePixelRatio||1,2),curPR=maxPR;
-renderer.setPixelRatio(curPR);
+/* 画质一律高：像素比取设备 DPR（上限 2）、抗锯齿开、阴影 2048，永不自动降档。
+   alpha:false 不透明画布省合成开销（场景背景本就不透明，画面不变） */
+var renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,stencil:false,powerPreference:'high-performance'});
+var maxPR=Math.min(window.devicePixelRatio||1,2);
+renderer.setPixelRatio(maxPR);
 renderer.setSize(window.innerWidth,window.innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap;
@@ -628,6 +630,8 @@ scene.add(sun);scene.add(sun.target);
 var fill=new THREE.DirectionalLight(0xffe9c8,0.62);fill.position.set(-40,50,-60);scene.add(fill);
 window.addEventListener('resize',function(){
   camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();
+  /* 画质定死高：旋转/全屏/尺寸变化时重新钉死像素比，永不降中/低档 */
+  maxPR=Math.min(window.devicePixelRatio||1,2);renderer.setPixelRatio(maxPR);
   renderer.setSize(window.innerWidth,window.innerHeight);
 });
 function mat(color,rough,metal){return new THREE.MeshStandardMaterial({color:color,roughness:rough==null?0.85:rough,metalness:metal||0});}
@@ -1798,7 +1802,7 @@ function refreshHUD(dt){
   var phase=S.time<0.22?'深夜':S.time<0.34?'清晨':S.time<0.58?'白天':S.time<0.72?'黄昏':'夜晚';
   $('clockMain').textContent=SEASONS[S.season]+'天 · 第'+S.day+'天 '+phase+' '+(hour<10?'0':'')+hour+':'+(min<10?'0':'')+min;
   $('clockSub').innerHTML=BIOME_NAME[biomeAt(S.van.x,S.van.y)]+' · '+WEATHERS[S.weather]+' · <span id="fps">FPS '+(fpsVal||'--')+'</span>';
-  $('fpsPill').textContent='FPS '+(fpsVal||'--')+' · '+qualityLabel;
+  $('fpsPill').textContent='FPS '+(fpsVal||'--')+(displayHz?' · '+displayHz+'Hz':'')+' · '+qualityLabel;
   var pct=Math.round(S.battery/battMax()*100);
   $('battPct').textContent=S.battery.toFixed(0)+'/'+battMax()+' · '+pct+'%';
   $('battBar').style.width=pct+'%';
@@ -2018,7 +2022,7 @@ function renderPanel(){
     goals.forEach(function(g){html+='<div class="goal '+(g.done?'done':'')+'"><div class="dot">'+(g.done?'✓':'·')+'</div><span>'+g.txt+'</span></div>';});
     html+='<div class="card"><h3>🧭 旅途小记</h3><p>已行驶 '+(S.stats.drive/1000).toFixed(1)+' km · 采集 '+S.stats.collect+' 次 · 制作 '+S.stats.craft+' 件 · 收获 '+S.stats.harvest+' 次 · 烹饪 '+S.stats.cook+' 道<br>当前：'+SEASONS[S.season]+'天第 '+S.day+' 天 · '+BIOME_NAME[biomeAt(S.van.x,S.van.y)]+' · '+WEATHERS[S.weather]+'</p></div>';
     html+='<div class="card"><h3>🗺️ 世界地图</h3><p>西岸：孔雀草原、青金湖畔、紫檀松林（阿黄）、石榴花田（小满）<br>河东（修桥后）：琥珀枫林、朱砂沙丘、🏠 巨型树屋（主路尽头）<br>小地图 ✦ 明信片 · 🐱🐶 待领养 · 金点引导目标。</p></div>';
-    html+='<div class="card"><h3>🎮 操作与性能</h3><p>圆盘拖动驾驶（方向以镜头为准，上=前方）· 拖动画面环顾 · 🎥 切换跟车/高空/建造环绕视角 · 键盘 WASD+E+B+C<br>Three.js 3D · 实例化植被 · LOD 距离裁剪 · 粒子对象池 · 固定步长模拟 · 触控采样合并 · DPR 自适应 · 实时 FPS（当前 '+fpsVal+'）</p></div>';
+    html+='<div class="card"><h3>🎮 操作与性能</h3><p>圆盘拖动驾驶（方向以镜头为准，上=前方）· 拖动画面环顾 · 🎥 切换跟车/高空/建造环绕视角 · 键盘 WASD+E+B+C<br>Three.js 3D · 实例化植被 · LOD 距离裁剪 · 粒子对象池 · 帧率跟随屏幕刷新率 · 触控采样合并 · 画质高锁定 · 实时 FPS（当前 '+fpsVal+'）</p></div>';
     b.innerHTML=html;
   }
   else if(curTab==='save'){
@@ -2393,7 +2397,7 @@ $('go').addEventListener('click',function(){
   updateGuide(true);
 });
 
-/* ============ 性能架构：LOD + DPR 自适应 ============ */
+/* ============ 性能架构：LOD（画质锁定高，不自动降档） ============ */
 var lodT=0;
 function updateLOD(dt){
   lodT-=dt;if(lodT>0)return;lodT=0.6;
@@ -2406,55 +2410,43 @@ function updateLOD(dt){
     if(n._lodShown!==shouldShow){n._lodShown=shouldShow;setNodeVisible(n,shouldShow);}
   }
 }
-var qualLast=performance.now(),qualLevel=0;
-var QUALITY=[
-  {pr:maxPR,shadow:2048,label:'画质高'},
-  {pr:Math.min(maxPR,1.65),shadow:1024,label:'画质中'},
-  {pr:1.3,shadow:1024,label:'画质低'},
-  {pr:1,shadow:0,label:'画质极低'}
-];
-var qualUpStreak=0;
-function updateQuality(dt){
-  var qNow=performance.now();if(qNow-qualLast<900)return;qualLast=qNow;
-  if(fpsVal>0&&fpsVal<27&&qualLevel<3){
-    qualLevel+=fpsVal<14?2:1;if(qualLevel>3)qualLevel=3;qualUpStreak=0;applyQuality();
-  }else if(fpsVal>57&&qualLevel>0){
-    /* 升档须持续高帧约 7 秒才执行，避免升降来回跳档时
-       反复重分配画布与阴影图造成的卡顿尖峰（顶档画质不变） */
-    if(++qualUpStreak>=8){qualUpStreak=0;qualLevel--;applyQuality();}
-  }else qualUpStreak=0;
-}
-function applyQuality(){
-  var q=QUALITY[qualLevel];
-  curPR=q.pr;renderer.setPixelRatio(curPR);
-  renderer.setSize(window.innerWidth,window.innerHeight);
-  qualityLabel=q.label;
-  if(q.shadow===0){renderer.shadowMap.enabled=false;sun.castShadow=false;}
-  else{
-    renderer.shadowMap.enabled=true;sun.castShadow=true;
-    if(sun.shadow.mapSize.x!==q.shadow){
-      sun.shadow.mapSize.set(q.shadow,q.shadow);
-      if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
-    }
+/* 画质一律高、锁定不降：像素比 maxPR、阴影 2048 全程不变，
+   不再按 FPS 自动升降档（跳档重分配画布/阴影图本身就是卡顿源）。
+   帧率跟随手机刷新率：用 rAF 实际间隔测出屏幕刷新率（60/90/120…），
+   主循环每刷新一帧模拟+渲染一帧，不写死 60 也不写死 90 */
+var displayHz=0,rafIntervals=[],rafSeen=0;
+function sampleRefresh(rawDt){
+  if(rawDt>0.003&&rawDt<0.034){
+    rafIntervals.push(rawDt);
+    if(rafIntervals.length>90)rafIntervals.shift();
   }
-  renderer.shadowMap.needsUpdate=true;
+  if(++rafSeen%30!==0||rafIntervals.length<20)return;
+  var sorted=rafIntervals.slice().sort(function(a,b){return a-b;});
+  var hz=1/sorted[Math.floor(sorted.length*0.1)];
+  var rates=[60,72,75,90,120,144,165,240],best=rates[0];
+  for(var i=0;i<rates.length;i++)
+    if(Math.abs(rates[i]-hz)<Math.abs(best-hz))best=rates[i];
+  displayHz=Math.abs(best-hz)/best<0.12?best:Math.round(hz);
 }
 
-/* ============ 主循环：固定步长模拟 + 渲染解耦 ============ */
-var lastT=performance.now(),acc=0;
+/* ============ 主循环：帧率跟随手机刷新率 ============ */
+var lastT=performance.now();
 function frame(now){
   requestAnimationFrame(frame);
   frameNo++;
   try{
-    var dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
+    var rawDt=(now-lastT)/1000;lastT=now;
+    sampleRefresh(rawDt);
+    var dt=Math.min(0.1,rawDt);
     var tNow=now/1000;
     if(S.started){
-      /* 模拟步长 1/90 跟上高刷屏：渲染本就不锁帧，旧 1/60 步长让车身运动
-         每秒只更新 60 次，90Hz 屏上看着像锁 60 帧。step 内全部按 dt 缩放，
-         车速/电量/采集节奏不变；guard 上限防卡顿后追赶螺旋，保稳定 */
-      acc+=dt;var stepDt=1/90,guard=0;
-      while(acc>=stepDt&&guard<6){step(stepDt);acc-=stepDt;guard++;}
-      if(guard>=6)acc=0;
+      /* 每刷新一帧模拟一帧，步长=真实帧间隔：90Hz 屏 90 步/秒、120Hz 屏
+         120 步/秒、60Hz 屏 60 步/秒，不写死任何帧率。旧固定步长在 60 帧
+         显示时每帧跑 1.5 步白耗 CPU、抖动时双步尖峰把帧时顶过刷新截止，
+         反而被系统压回 60。step 内全部按 dt 缩放，车速/电量/采集节奏不变；
+         只有卡顿大间隔才切子步（每子步≤1/60、上限 4）防穿墙与追赶螺旋 */
+      var sub=dt>1/50?Math.min(4,Math.ceil(dt*60)):1;
+      for(var si=0;si<sub;si++)step(dt/sub);
       if(soundOn){padTimer-=dt;if(padTimer<=0){padTimer=5.2;padChord();}}
     }else{
       /* 开始画面：缓慢环绕露营车，活的 3D 场景 */
@@ -2468,7 +2460,6 @@ function frame(now){
     if(frameNo%2===0)renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);
     refreshHUD(dt);
-    updateQuality(dt);
   }catch(err){
     var b=$('errBox');b.style.display='block';
     b.textContent='⚠️ 渲染出了点小状况：'+(err&&err.message?err.message:err);
