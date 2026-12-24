@@ -71,9 +71,9 @@ body:not(.playing) #battHud,body:not(.playing) #battTip{opacity:0;visibility:hid
 #toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);z-index:9;padding:5px 18px;border-radius:16px;font-size:13.5px;font-weight:900;text-align:center;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;min-width:min(310px,86vw);max-width:86vw;line-height:1.3}
 #toast small{font-size:11px}
 #toast.show{opacity:1;transform:translate(-50%,-60%)}
-#homeBanner{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.92);z-index:12;padding:14px 34px 12px;border-radius:22px;text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,transform .4s,visibility .4s;min-width:min(440px,88vw);max-width:92vw}
-#homeBanner b{display:block;font-size:clamp(27px,5vw,42px);line-height:1.2;letter-spacing:.16em;text-shadow:0 3px 18px rgba(0,0,0,.45)}
-#homeBanner small{display:block;margin-top:4px;font-size:13.5px;font-weight:800;line-height:1.45}
+#homeBanner{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.92);z-index:12;padding:8px 20px 7px;border-radius:16px;text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,transform .4s,visibility .4s;min-width:min(300px,78vw);max-width:86vw}
+#homeBanner b{display:block;font-size:clamp(19px,3.4vw,26px);line-height:1.2;letter-spacing:.14em;text-shadow:0 3px 18px rgba(0,0,0,.45)}
+#homeBanner small{display:block;margin-top:2px;font-size:11.5px;font-weight:800;line-height:1.4}
 #homeBanner.show{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1)}
 #panel{position:absolute;top:0;right:0;bottom:0;width:min(500px,94vw);z-index:10;transform:translateX(105%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.9,.25,1),visibility 0s .34s;display:flex;flex-direction:column;background:linear-gradient(165deg,rgba(31,92,82,.96),rgba(44,64,110,.96) 48%,rgba(88,55,96,.97));border-left:2px solid rgba(255,217,143,.7);box-shadow:-18px 0 50px rgba(0,0,0,.45);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 #panel.open{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.2,.9,.25,1)}
@@ -604,6 +604,11 @@ renderer.setPixelRatio(curPR);
 renderer.setSize(window.innerWidth,window.innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap;
+/* 架构优化（不砍画质）：阴影分辨率不变，阴影图隔帧更新，太阳位置同步隔帧移动，
+   静态场景阴影保持正确，移动物体阴影最多滞后一帧，省一半阴影通道开销 */
+renderer.shadowMap.autoUpdate=false;
+renderer.shadowMap.needsUpdate=true;
+var frameNo=1;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.12;
 if('outputColorSpace' in renderer)renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -685,15 +690,32 @@ function buildTerrain(){
 buildTerrain();
 /* 远山环抱 + 云朵 */
 (function backdrop(){
+  /* 远山实例化：52 个独立网格合并为 3 个实例网格，位置/尺寸/颜色不变 */
   var mMat=flatMat(0x6a8a7a,1),mMat2=flatMat(0x87a8a0,1);
+  var conesA=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7),mMat,13);
+  var conesB=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7),mMat2,13);
+  var caps=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,6),flatMat(0xf4f9fb,1),26);
+  var m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
+      pv=new THREE.Vector3(),sv=new THREE.Vector3();
   for(var i=0;i<26;i++){
     var a=i/26*Math.PI*2,r=rr(300,380);
-    var cone=new THREE.Mesh(new THREE.ConeGeometry(rr(52,88),rr(24,46),7),i%2?mMat:mMat2);
-    cone.position.set(Math.cos(a)*r,rr(4,12),Math.sin(a)*r*0.78);
-    cone.rotation.y=rnd()*3;scene.add(cone);
-    var cap=new THREE.Mesh(new THREE.ConeGeometry(cone.geometry.parameters.radius*0.24,cone.geometry.parameters.height*0.26,6),flatMat(0xf4f9fb,1));
-    cap.position.copy(cone.position);cap.position.y+=cone.geometry.parameters.height*0.33;cap.rotation.y=cone.rotation.y;scene.add(cap);
+    var radius=rr(52,88),height=rr(24,46);
+    pv.set(Math.cos(a)*r,rr(4,12),Math.sin(a)*r*0.78);
+    e.set(0,rnd()*3,0);q.setFromEuler(e);
+    sv.set(radius,height,radius);
+    m4.compose(pv,q,sv);
+    (i%2?conesB:conesA).setMatrixAt(Math.floor(i/2),m4);
+    pv.y+=height*0.33;
+    sv.set(radius*0.24,height*0.26,radius*0.24);
+    m4.compose(pv,q,sv);
+    caps.setMatrixAt(i,m4);
   }
+  [conesA,conesB,caps].forEach(function(m){
+    m.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    m.instanceMatrix.needsUpdate=true;
+    m.computeBoundingSphere();
+    scene.add(m);
+  });
 })();
 var clouds=[];
 (function makeClouds(){
@@ -808,12 +830,36 @@ refreshBridge();
 var _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),
     _pv=new THREE.Vector3(),_sv=new THREE.Vector3(),_col=new THREE.Color();
 /* ---- 资源节点：实例化渲染（性能架构） ---- */
-var nodeMeshes={}; /* type -> [{mesh, dy, sx,sy,sz, colorFn}] */
-function instanced(geo,material,count,shadow){
+var nodeMeshes={}; /* type -> [{meshes:{chunk:InstancedMesh}, dy, sx,sy,sz, colorFn}] */
+function instanced(geo,material,count,shadow,staticUsage,receive){
   var m=new THREE.InstancedMesh(geo,material,count);
-  m.castShadow=!!shadow;m.receiveShadow=true;
-  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  m.castShadow=!!shadow;m.receiveShadow=receive!==false;
+  m.instanceMatrix.setUsage(staticUsage?THREE.StaticDrawUsage:THREE.DynamicDrawUsage);
   scene.add(m);return m;
+}
+/* 架构优化（不砍画质）：实例按 4×3 空间分块，每块独立包围球，
+   镜头外与阴影相机外的整块实例被剔除，不再全图顶点都进 GPU/阴影通道 */
+var CHUNK_COLS=4,CHUNK_ROWS=3;
+function chunkKey(x,y){
+  var cx=clamp(Math.floor(x/(WORLD.w/CHUNK_COLS)),0,CHUNK_COLS-1);
+  var cy=clamp(Math.floor(y/(WORLD.h/CHUNK_ROWS)),0,CHUNK_ROWS-1);
+  return cx+cy*CHUNK_COLS;
+}
+/* 静态装饰分块：items=[{x,y,m:Matrix4,c:Color|null}]，画质与数量不变 */
+function chunkedDecor(geo,material,items,shadow,receive){
+  var groups={};
+  items.forEach(function(it){var k=chunkKey(it.x,it.y);(groups[k]=groups[k]||[]).push(it);});
+  Object.keys(groups).forEach(function(k){
+    var list=groups[k];
+    var mesh=instanced(geo,material,list.length,shadow,true,receive);
+    list.forEach(function(it,i){
+      mesh.setMatrixAt(i,it.m);
+      if(it.c)mesh.setColorAt(i,it.c);
+    });
+    mesh.instanceMatrix.needsUpdate=true;
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    mesh.computeBoundingSphere();
+  });
 }
 (function buildNodes(){
   var byType={};
@@ -822,11 +868,20 @@ function instanced(geo,material,count,shadow){
   var trunkMat=mat(0x6e4525,0.95);
   function layers(type,defs){
     var list=byType[type]||[];
+    var groups={};
+    list.forEach(function(n){
+      var k=chunkKey(n.x,n.y);n.instChunk=k;
+      var g=groups[k]=groups[k]||[];
+      n.instIndex=g.length;g.push(n);
+    });
     nodeMeshes[type]=defs.map(function(d){
-      return{mesh:instanced(d.geo,d.mat,Math.max(list.length,1),d.shadow),dy:d.dy||0,
+      var meshes={};
+      Object.keys(groups).forEach(function(k){
+        meshes[k]=instanced(d.geo,d.mat,groups[k].length,d.shadow);
+      });
+      return{meshes:meshes,dy:d.dy||0,
         sx:d.sx||1,sy:d.sy||1,sz:d.sz||1,dx:d.dx||0,dz:d.dz||0,colorFn:d.colorFn||null,list:list};
     });
-    list.forEach(function(n,i){n.instIndex=i;});
   }
   var pineCols=[0x357a58,0x47946a,0x63b47e];
   layers('tree',[
@@ -884,6 +939,12 @@ function instanced(geo,material,count,shadow){
     {geo:new THREE.CapsuleGeometry(0.24,0.7,3,7),mat:mat(0x8a5a36,0.9),dy:3.9}
   ]);
   nodes.forEach(function(n){setNodeVisible(n,n.ready);});
+  /* 分块包围球算一次即可：采集显隐只缩放单个实例，不影响整块剔除范围 */
+  Object.keys(nodeMeshes).forEach(function(t){
+    nodeMeshes[t].forEach(function(d){
+      Object.keys(d.meshes).forEach(function(k){d.meshes[k].computeBoundingSphere();});
+    });
+  });
 })();
 function setNodeVisible(n,visible){
   var defs=nodeMeshes[n.type];if(!defs)return;
@@ -897,19 +958,19 @@ function setNodeVisible(n,visible){
       _sv.set(d.sx*n.scale,d.sy*n.scale,d.sz*n.scale);
     }
     _m4.compose(_pv,_q,_sv);
-    d.mesh.setMatrixAt(n.instIndex,_m4);
-    d.mesh.instanceMatrix.needsUpdate=true;
-    if(d.colorFn){_col.setHex(d.colorFn(n));d.mesh.setColorAt(n.instIndex,_col);
-      if(d.mesh.instanceColor)d.mesh.instanceColor.needsUpdate=true;}
+    var mesh=d.meshes[n.instChunk];if(!mesh)return;
+    mesh.setMatrixAt(n.instIndex,_m4);
+    mesh.instanceMatrix.needsUpdate=true;
+    if(d.colorFn){_col.setHex(d.colorFn(n));mesh.setColorAt(n.instIndex,_col);
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;}
   });
 }
 function refreshNodeColors(){nodes.forEach(function(n){if(n.ready)setNodeVisible(n,true);});}
 /* 草丛与野花点缀（纯装饰，实例化） */
 (function decor(){
-  var N=1400;
-  var grass=new THREE.InstancedMesh(new THREE.ConeGeometry(0.42,1.15,5),flatMat(0xffffff,0.95),N);
-  var placed=0,tries=0;
-  while(placed<N&&tries<N*8){
+  var N=1400,items=[];
+  var tries=0;
+  while(items.length<N&&tries<N*8){
     tries++;
     var x=rr(90,WORLD.w-90),y=rr(90,WORLD.h-90);
     if(roadDist(x,y)<52||Math.abs(x-riverX(y))<150)continue;
@@ -917,13 +978,12 @@ function refreshNodeColors(){nodes.forEach(function(n){if(n.ready)setNodeVisible
     _e.set(rr(-0.16,0.16),rnd()*6.28,rr(-0.16,0.16));_q.setFromEuler(_e);
     var s=rr(0.45,1.05);_sv.set(s,s,s);
     _pv.set(wx(x),terrainH(x,y)+0.5*s,wz(y));
-    _m4.compose(_pv,_q,_sv);grass.setMatrixAt(placed,_m4);
+    _m4.compose(_pv,_q,_sv);
     _col.setHex(b==='dune'?0xd8b46a:b==='maple'||b==='maple2'?0xd88a4a:b==='flower'&&rnd()<0.4?0xe9a0be:0x57ab5e);
     _col.multiplyScalar(rr(0.85,1.12));
-    grass.setColorAt(placed,_col);
-    placed++;
+    items.push({x:x,y:y,m:_m4.clone(),c:_col.clone()});
   }
-  grass.count=placed;grass.receiveShadow=true;scene.add(grass);
+  chunkedDecor(new THREE.ConeGeometry(0.42,1.15,5),flatMat(0xffffff,0.95),items,false);
 })();
 
 /* ---- 地标明信片 ---- */
@@ -1250,10 +1310,10 @@ var PMAX=900,pGeo=new THREE.BufferGeometry();
 var pPos=new Float32Array(PMAX*3),pCol=new Float32Array(PMAX*3),
     pSize=new Float32Array(PMAX),pAlpha=new Float32Array(PMAX);
 var particles=[],pCursor=0;
-pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
-pGeo.setAttribute('aColor',new THREE.BufferAttribute(pCol,3));
-pGeo.setAttribute('aSize',new THREE.BufferAttribute(pSize,1));
-pGeo.setAttribute('aAlpha',new THREE.BufferAttribute(pAlpha,1));
+pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3).setUsage(THREE.DynamicDrawUsage));
+pGeo.setAttribute('aColor',new THREE.BufferAttribute(pCol,3).setUsage(THREE.DynamicDrawUsage));
+pGeo.setAttribute('aSize',new THREE.BufferAttribute(pSize,1).setUsage(THREE.DynamicDrawUsage));
+pGeo.setAttribute('aAlpha',new THREE.BufferAttribute(pAlpha,1).setUsage(THREE.DynamicDrawUsage));
 var pMat=new THREE.ShaderMaterial({
   transparent:true,depthWrite:false,
   vertexShader:'attribute vec3 aColor;attribute float aSize;attribute float aAlpha;varying vec3 vC;varying float vA;'+
@@ -1493,11 +1553,12 @@ function cycleCam(){
   toast(CAM_NAMES[camMode]+(camMode===2?'：车身透视，可看车内家具':''));
 }
 var panelOpen=false,curTab='craft';
+var _camDesired=new THREE.Vector3(),_camLook=new THREE.Vector3();
 function updateCamera(dt,tNow){
   var v=S.van;
   var vx3=wx(v.x),vz3=wz(v.y),vy3=terrainH(v.x,v.y);
   var portrait=window.innerHeight>window.innerWidth;
-  var desired=new THREE.Vector3(),look=new THREE.Vector3();
+  var desired=_camDesired,look=_camLook;
   var buildView=camMode===2||(panelOpen&&curTab==='build');
   if(!S.started){
     var sa=camOrbit.yaw;
@@ -1570,27 +1631,34 @@ var SKY={
   night:new THREE.Color(0x1c2447),rain:new THREE.Color(0x8aa4b4)
 };
 var _skyC=new THREE.Color(),_fogC=new THREE.Color();
+/* 每帧复用的临时对象，避免 GC 抖动掉帧 */
+var _sunDir=new THREE.Vector3(),
+    _cGolden=new THREE.Color(0xff9a4e),_cHemiNight=new THREE.Color(0x3a4470),
+    _cGroundNight=new THREE.Color(0x2c3048),_cSnowSky=new THREE.Color(0xd8e8f2),
+    _cFogWarm=new THREE.Color(0xffe9bd);
 function updateEnvironment(tNow){
   var dl=daylight();
   var sunA=(S.time-0.25)/0.5*Math.PI; /* 日出->日落 */
   var elev=Math.sin(clamp(sunA,0,Math.PI));
   var v=S.van,vx3=wx(v.x),vz3=wz(v.y),vy3=terrainH(v.x,v.y);
-  var sunDir=new THREE.Vector3(Math.cos(sunA)*0.85,Math.max(elev,0.06),0.42).normalize();
-  sun.position.set(vx3+sunDir.x*95,vy3+sunDir.y*95+8,vz3+sunDir.z*95);
-  sun.target.position.set(vx3,vy3,vz3);
+  if(frameNo%2===0){ /* 与阴影图更新同帧移动太阳，避免阴影错位抖动 */
+    _sunDir.set(Math.cos(sunA)*0.85,Math.max(elev,0.06),0.42).normalize();
+    sun.position.set(vx3+_sunDir.x*95,vy3+_sunDir.y*95+8,vz3+_sunDir.z*95);
+    sun.target.position.set(vx3,vy3,vz3);
+  }
   var golden=clamp(1-Math.abs(elev-0.24)/0.3,0,1)*(S.time>0.2&&S.time<0.82?1:0);
   sun.intensity=(0.14+2.5*dl)*(S.weather==='rain'?0.42:S.weather==='cloudy'?0.68:1);
-  sun.color.setHex(0xfff2d8).lerp(new THREE.Color(0xff9a4e),golden*0.75);
+  sun.color.setHex(0xfff2d8).lerp(_cGolden,golden*0.75);
   hemi.intensity=0.34+0.72*dl;
-  hemi.color.setHex(0xcfe8ff).lerp(new THREE.Color(0x3a4470),1-dl);
-  hemi.groundColor.setHex(0x6a8a5a).lerp(new THREE.Color(0x2c3048),1-dl);
+  hemi.color.setHex(0xcfe8ff).lerp(_cHemiNight,1-dl);
+  hemi.groundColor.setHex(0x6a8a5a).lerp(_cGroundNight,1-dl);
   fill.intensity=0.16+0.5*dl;
   _skyC.copy(SKY.night).lerp(SKY.day,clamp(dl*1.25,0,1));
   if(golden>0.05)_skyC.lerp(S.time<0.5?SKY.dawn:SKY.dusk,golden*0.55);
   if(S.weather==='rain')_skyC.lerp(SKY.rain,0.55);
-  if(S.season===3)_skyC.lerp(new THREE.Color(0xd8e8f2),0.3*dl);
+  if(S.season===3)_skyC.lerp(_cSnowSky,0.3*dl);
   scene.background.copy(_skyC);
-  _fogC.copy(_skyC).lerp(new THREE.Color(0xffe9bd),0.34+golden*0.4);
+  _fogC.copy(_skyC).lerp(_cFogWarm,0.34+golden*0.4);
   scene.fog.color.copy(_fogC);
   scene.fog.near=S.weather==='rain'?55:75;
   scene.fog.far=S.weather==='rain'?195:275+golden*40;
@@ -1683,20 +1751,29 @@ function syncVisuals(dt,tNow){
 
 /* ============ 小地图 + HUD ============ */
 var mm=$('minimap'),mmx=mm.getContext('2d');
+/* 小地图静态层（地形/道路/河流）只画一次缓存，每次刷新只贴图+画动态标记 */
+var mmStatic=null;
+function drawMinimapStatic(){
+  var mw=264,mh=188,sx=mw/WORLD.w,sy=mh/WORLD.h;
+  mmStatic=document.createElement('canvas');mmStatic.width=mw;mmStatic.height=mh;
+  var g=mmStatic.getContext('2d');
+  for(var x=0;x<WORLD.w;x+=220)for(var y=0;y<WORLD.h;y+=220){
+    g.fillStyle='#'+new THREE.Color(BIOME_COLORS[biomeAt(x+110,y+110)]).getHexString();
+    g.fillRect(x*sx,y*sy,220*sx+1,220*sy+1);
+  }
+  g.strokeStyle='rgba(214,178,124,0.9)';g.lineWidth=3;g.lineCap='round';
+  ROADS.forEach(function(pts){g.beginPath();
+    pts.forEach(function(p,i){if(i===0)g.moveTo(p[0]*sx,p[1]*sy);else g.lineTo(p[0]*sx,p[1]*sy);});
+    g.stroke();});
+  g.strokeStyle='#3f8fc4';g.lineWidth=9;g.beginPath();
+  for(var ry=0;ry<=WORLD.h;ry+=150){var rx=riverX(ry)*sx;if(ry===0)g.moveTo(rx,0);else g.lineTo(rx,ry*sy);}
+  g.stroke();
+}
 function drawMinimap(){
   var mw=264,mh=188,sx=mw/WORLD.w,sy=mh/WORLD.h;
+  if(!mmStatic)drawMinimapStatic();
   mmx.clearRect(0,0,mw,mh);
-  for(var x=0;x<WORLD.w;x+=220)for(var y=0;y<WORLD.h;y+=220){
-    mmx.fillStyle='#'+new THREE.Color(BIOME_COLORS[biomeAt(x+110,y+110)]).getHexString();
-    mmx.fillRect(x*sx,y*sy,220*sx+1,220*sy+1);
-  }
-  mmx.strokeStyle='rgba(214,178,124,0.9)';mmx.lineWidth=3;mmx.lineCap='round';
-  ROADS.forEach(function(pts){mmx.beginPath();
-    pts.forEach(function(p,i){if(i===0)mmx.moveTo(p[0]*sx,p[1]*sy);else mmx.lineTo(p[0]*sx,p[1]*sy);});
-    mmx.stroke();});
-  mmx.strokeStyle='#3f8fc4';mmx.lineWidth=9;mmx.beginPath();
-  for(var ry=0;ry<=WORLD.h;ry+=150){var rx=riverX(ry)*sx;if(ry===0)mmx.moveTo(rx,0);else mmx.lineTo(rx,ry*sy);}
-  mmx.stroke();
+  mmx.drawImage(mmStatic,0,0);
   mmx.fillStyle=S.bridgeDone?'#a9713f':'#e2543e';
   mmx.fillRect(riverX(BRIDGE.y)*sx-11,BRIDGE.y*sy-4,22,8);
   mmx.font='15px serif';mmx.textAlign='center';
@@ -2096,41 +2173,39 @@ function importSave(code){
     }
     return placed;
   }
-  var fernN=900;
-  var ferns=new THREE.InstancedMesh(new THREE.ConeGeometry(1.45,1.15,7),flatMat(0xffffff,0.95),fernN);
-  ferns.count=scatterAlongRoad(fernN,function(x,y,i){
+  var fernItems=[];
+  scatterAlongRoad(900,function(x,y){
     _e.set(rr(-0.24,0.24),rnd()*6.28,rr(-0.24,0.24));_q.setFromEuler(_e);
     var s=rr(0.5,1.2);_sv.set(s,s*rr(0.75,1.1),s);
     _pv.set(wx(x),terrainH(x,y)+0.42*s,wz(y));
-    _m4.compose(_pv,_q,_sv);ferns.setMatrixAt(i,_m4);
+    _m4.compose(_pv,_q,_sv);
     _col.setHex(biomeAt(x,y)==='dune'?0xa8a05e:[0x3d8a4a,0x57a84e,0x6fbc5e,0x2e7a44][Math.floor(rnd()*4)]);
-    _col.multiplyScalar(rr(0.85,1.15));ferns.setColorAt(i,_col);
+    _col.multiplyScalar(rr(0.85,1.15));
+    fernItems.push({x:x,y:y,m:_m4.clone(),c:_col.clone()});
   });
-  ferns.receiveShadow=true;scene.add(ferns);
-  var mushN=220;
-  var mushCaps=new THREE.InstancedMesh(new THREE.ConeGeometry(0.52,0.55,9),flatMat(0xffffff,0.85),mushN);
-  var mushStems=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14,0.2,0.8,7),mat(0xf6ead2,0.9),mushN);
-  var mushPlaced=scatterAlongRoad(mushN,function(x,y,i){
+  chunkedDecor(new THREE.ConeGeometry(1.45,1.15,7),flatMat(0xffffff,0.95),fernItems,false);
+  var mushCapItems=[],mushStemItems=[];
+  scatterAlongRoad(220,function(x,y){
     var s=rr(0.45,1.25),baseY=terrainH(x,y);
     _e.set(0,rnd()*6.28,0);_q.setFromEuler(_e);_sv.set(s,s,s);
-    _pv.set(wx(x),baseY+0.4*s,wz(y));_m4.compose(_pv,_q,_sv);mushStems.setMatrixAt(i,_m4);
-    _pv.y=baseY+0.95*s;_m4.compose(_pv,_q,_sv);mushCaps.setMatrixAt(i,_m4);
+    _pv.set(wx(x),baseY+0.4*s,wz(y));_m4.compose(_pv,_q,_sv);
+    mushStemItems.push({x:x,y:y,m:_m4.clone(),c:null});
+    _pv.y=baseY+0.95*s;_m4.compose(_pv,_q,_sv);
     _col.setHex([0xf6ead2,0xe9c2c8,0xc84c5a,0xe8dcc2][Math.floor(rnd()*4)]);
-    mushCaps.setColorAt(i,_col);
+    mushCapItems.push({x:x,y:y,m:_m4.clone(),c:_col.clone()});
   });
-  mushCaps.count=mushStems.count=mushPlaced;
-  mushCaps.castShadow=false;scene.add(mushCaps,mushStems);
-  var flowerN=550;
-  var pinkFlowers=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.34,1),flatMat(0xffffff,0.85),flowerN);
-  pinkFlowers.count=scatterAlongRoad(flowerN,function(x,y,i){
+  chunkedDecor(new THREE.CylinderGeometry(0.14,0.2,0.8,7),mat(0xf6ead2,0.9),mushStemItems,false,false);
+  chunkedDecor(new THREE.ConeGeometry(0.52,0.55,9),flatMat(0xffffff,0.85),mushCapItems,false,false);
+  var flowerItems=[];
+  scatterAlongRoad(550,function(x,y){
     var s=rr(0.7,1.6);
     _e.set(0,rnd()*6.28,0);_q.setFromEuler(_e);_sv.set(s,s*0.75,s);
     _pv.set(wx(x),terrainH(x,y)+0.55*s,wz(y));
-    _m4.compose(_pv,_q,_sv);pinkFlowers.setMatrixAt(i,_m4);
+    _m4.compose(_pv,_q,_sv);
     _col.setHex([0xe9a0be,0xf3c6d3,0xd86a9a,0xffd98f,0xffffff][Math.floor(rnd()*5)]);
-    pinkFlowers.setColorAt(i,_col);
+    flowerItems.push({x:x,y:y,m:_m4.clone(),c:_col.clone()});
   });
-  scene.add(pinkFlowers);
+  chunkedDecor(new THREE.IcosahedronGeometry(0.34,1),flatMat(0xffffff,0.85),flowerItems,false,false);
 })();
 
 /* ============ 终点：巨型树屋（红门暖灯，开门回家） ============ */
@@ -2233,8 +2308,8 @@ function updateTreehouse(dt,tNow){
   treeDoor.rotation.y=-ease*1.85;
   treeDoorLight.intensity=ease*(140+Math.sin(tNow*3.1)*14);
   if(treeWindowMat)treeWindowMat.emissiveIntensity=0.55+ease*1.15+(1-daylight())*0.8;
-  if(d>640)homeEggArmed=true;
-  if(shouldOpen&&homeEggArmed&&d<460){
+  /* 彩蛋横幅只显示一次：触发后不再重新武装，已回家存档也不再重复弹 */
+  if(shouldOpen&&homeEggArmed&&d<460&&!S.homecoming){
     homeEggArmed=false;
     var firstHome=!S.homecoming;
     if(firstHome){S.homecoming=true;S.mood+=20;}
@@ -2244,7 +2319,6 @@ function updateTreehouse(dt,tNow){
     $('homeBanner').classList.add('show');
     clearTimeout(homeBannerTimer);
     homeBannerTimer=setTimeout(function(){$('homeBanner').classList.remove('show');},6500);
-    toast('✨ 灯塔彩蛋触发！星光绕着树屋转了一圈<br><small>一路拾光的人，值得一场小小的烟火 💛</small>',4200);
     burst3(S.van.x,S.van.y,5,0xffd98f,60,4.6);
     setTimeout(function(){burst3(S.van.x,S.van.y,7,0xe9a2c8,55,5);},500);
     burst3(TREEHOUSE.x-70,TREEHOUSE.y+60,4,0xffd98f,60,4.2);
@@ -2339,10 +2413,16 @@ var QUALITY=[
   {pr:1.3,shadow:1024,label:'画质低'},
   {pr:1,shadow:0,label:'画质极低'}
 ];
+var qualUpStreak=0;
 function updateQuality(dt){
   var qNow=performance.now();if(qNow-qualLast<900)return;qualLast=qNow;
-  if(fpsVal>0&&fpsVal<27&&qualLevel<3){qualLevel+=fpsVal<14?2:1;if(qualLevel>3)qualLevel=3;applyQuality();}
-  else if(fpsVal>45&&qualLevel>0){qualLevel--;applyQuality();}
+  if(fpsVal>0&&fpsVal<27&&qualLevel<3){
+    qualLevel+=fpsVal<14?2:1;if(qualLevel>3)qualLevel=3;qualUpStreak=0;applyQuality();
+  }else if(fpsVal>57&&qualLevel>0){
+    /* 升档须持续高帧约 7 秒才执行，避免升降来回跳档时
+       反复重分配画布与阴影图造成的卡顿尖峰（顶档画质不变） */
+    if(++qualUpStreak>=8){qualUpStreak=0;qualLevel--;applyQuality();}
+  }else qualUpStreak=0;
 }
 function applyQuality(){
   var q=QUALITY[qualLevel];
@@ -2357,12 +2437,14 @@ function applyQuality(){
       if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
     }
   }
+  renderer.shadowMap.needsUpdate=true;
 }
 
 /* ============ 主循环：固定步长模拟 + 渲染解耦 ============ */
 var lastT=performance.now(),acc=0;
 function frame(now){
   requestAnimationFrame(frame);
+  frameNo++;
   try{
     var dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
     var tNow=now/1000;
@@ -2380,6 +2462,7 @@ function frame(now){
     updateEnvironment(tNow);
     updateParticles(dt);
     updateLOD(dt);
+    if(frameNo%2===0)renderer.shadowMap.needsUpdate=true;
     renderer.render(scene,camera);
     refreshHUD(dt);
     updateQuality(dt);
