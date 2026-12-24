@@ -156,7 +156,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffd98f;outline-
   <div id="topbtns">
     <button class="tbtn" id="btnPanel" title="背包：制作" aria-label="打开背包：制作与建造">🎒</button>
     <button class="tbtn" id="btnCam" title="切换视角" aria-label="切换视角">🎥</button>
-    <button class="tbtn" id="btnSound" title="氛围音乐" aria-label="氛围音乐开关" aria-pressed="false">🔇</button>
+    <button class="tbtn onBtn" id="btnSound" title="氛围音乐" aria-label="氛围音乐开关" aria-pressed="true">♪</button>
     <button class="tbtn" id="btnFull" title="全屏横屏" aria-label="全屏横屏">⛶</button>
   </div>
 </div>
@@ -172,7 +172,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffd98f;outline-
 <div id="rotate" class="glass">📱 横过来，全屏开车更舒服</div>
 <div id="guide" class="glass">
   <div id="guideBadge">新手引导 1/4</div>
-  <div id="guideText">开车去金色箭头处采集木材<small>左手圆盘驾驶 · 靠近后点右下「采集」</small></div>
+  <div id="guideText"><span id="guideMain">开车去金色箭头处采集木材</span><small id="guideSub">左手圆盘驾驶 · 靠近后点右下「采集」</small></div>
   <div id="guideBtns"><button class="gbtn" id="guideSkip" title="跳过这个小目标">跳过</button><button class="gbtn" id="guideHide" title="收起引导">收起</button></div>
 </div>
 <button id="guideShow" class="glass">🧭 显示引导</button>
@@ -183,10 +183,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffd98f;outline-
 <div id="joy" role="application" aria-label="驾驶圆盘：拖动驾驶，方向以镜头为准；键盘可用 WASD"><div id="knob">🚐</div></div>
 <div id="joyLabel">圆盘驾驶 · 按住加速飞驰</div>
 <div id="actions">
-  <button class="abtn" id="btnAct" aria-label="采集：按住边开边采">采集<small>按住边开边采</small></button>
+  <button class="abtn" id="btnAct" aria-label="采集：按住边开边采"><span class="abMain">采集</span><small>按住边开边采</small></button>
   <button class="abtn green" id="btnBuild" aria-label="建造：车顶与车内模块">建造<small>车顶 · 车内</small></button>
-  <button class="abtn gold" id="btnBoost" aria-label="加速：按住加速，耗电">加速<small>按住 · 耗电</small></button>
-  <button class="abtn purple" id="btnPark" aria-label="驻车休息">驻车<small>休息看风景</small></button>
+  <button class="abtn gold" id="btnBoost" aria-label="加速：按住加速，耗电"><span class="abMain">加速</span><small>按住 · 耗电</small></button>
+  <button class="abtn purple" id="btnPark" aria-label="驻车休息"><span class="abMain">驻车</span><small>休息看风景</small></button>
 </div>
 
 <aside id="panel" aria-label="旅人面板"></aside>
@@ -4913,7 +4913,7 @@ three/build/three.module.js:
 <script>
 "use strict";
 /* 版本标识：游戏内显示 + 存档携带，玩的是哪一版一眼可查（分发门） */
-var GAME_VERSION='v20',WORLD_VERSION=1,SAVE_PREFIX='SLTR3.';
+var GAME_VERSION='v21',WORLD_VERSION=1,SAVE_PREFIX='SLTR3.';
 var fatalPause=false,errStreak=0,contextLost=false,autoSnapshot=null,autoSnapshotT=0;
 var REDUCED_MOTION=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 /* 错误框带恢复动作：导出存档码 / 继续尝试 / 重新开始，不再只剩一块红字 */
@@ -5130,7 +5130,10 @@ function costText(cost){var a=[];for(var k in cost){var miss=(S.inv[k]||0)<cost[
 function firstFreeSlot(where){var arr=where==='roof'?S.roof:S.interior;for(var i=0;i<arr.length;i++)if(!arr[i])return i;return -1;}
 
 /* ============ 音频（原创合成氛围） ============ */
-var AC=null,soundOn=false,padTimer=0;
+/* 音乐默认开启：开关初始为开，AudioContext 在启程手势里创建并立即起乐 */
+var AC=null,soundOn=true,padTimer=0;
+function syncSoundBtn(){var b=$('btnSound');if(!b)return;b.textContent=soundOn?'♪':'🔇';b.classList.toggle('onBtn',soundOn);b.setAttribute('aria-pressed',soundOn?'true':'false');}
+function startMusicIfOn(){if(!soundOn)return;ensureAudio();if(AC){padTimer=5.2;padChord();}}
 function ensureAudio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();}
 function tone(f,t0,dur,type,vol){
   if(!AC||!soundOn)return;
@@ -5385,7 +5388,8 @@ function updateGuide(force){
   if(key!==lastGuideKey){
     lastGuideKey=key;
     $('guideBadge').textContent=g.badge;
-    $('guideText').innerHTML=g.text+'<small>'+g.sub+'</small>';
+    /* 文案只改文本节点，不再 innerHTML 重建引导条（采集时计数变化也只写一处文本） */
+    setText($('guideMain'),g.text);setText($('guideSub'),g.sub);
     var inTutorial=g.badge.indexOf('新手')===0;
     $('guideSkip').style.display=inTutorial?'none':'';
   }
@@ -5479,6 +5483,30 @@ function textSprite(text,scale,bg){
 }
 
 /* ---- 地形（顶点色：生物群落 + 宽土路 + 河滩） ---- */
+/* 地面细节纹理：近白噪点/草叶/碎石与顶点色相乘，近看有颗粒感，
+   同一网格同一 draw call，只多一次纹理采样 */
+var groundDetailTex=canvasTex(256,256,function(g){
+  g.fillStyle='#f3f3ee';g.fillRect(0,0,256,256);
+  for(var i=0;i<3000;i++){
+    var v=205+Math.random()*50|0;
+    g.fillStyle='rgba('+v+','+(v-4)+','+(v-14)+','+(0.25+Math.random()*0.4)+')';
+    g.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*2.4,1+Math.random()*2.4);
+  }
+  g.lineWidth=1.1;
+  for(var j=0;j<620;j++){ /* 草叶细笔 */
+    var x=Math.random()*256,y=Math.random()*256;
+    g.strokeStyle='rgba('+(70+Math.random()*50|0)+','+(120+Math.random()*60|0)+',60,'+(0.14+Math.random()*0.2)+')';
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+(Math.random()*4-2),y-3-Math.random()*5);g.stroke();
+  }
+  for(var k=0;k<170;k++){ /* 碎石 */
+    var sx=Math.random()*256,sy=Math.random()*256,sr=1+Math.random()*2.6;
+    g.fillStyle='rgba('+(150+Math.random()*60|0)+','+(145+Math.random()*50|0)+','+(130+Math.random()*40|0)+',0.55)';
+    g.beginPath();g.ellipse(sx,sy,sr,sr*0.7,Math.random()*3,0,7);g.fill();
+  }
+});
+groundDetailTex.wrapS=groundDetailTex.wrapT=THREE.RepeatWrapping;
+groundDetailTex.repeat.set(115,82);
+groundDetailTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 var terrainMesh=null,terrainMat=null;
 function buildTerrain(){
   var segX=220,segY=155;
@@ -5487,7 +5515,9 @@ function buildTerrain(){
   var pos=geo.attributes.position;
   var colors=new Float32Array(pos.count*3);
   var cTmp=new THREE.Color(),cRoad=new THREE.Color(0xd6b27c),cSand=new THREE.Color(0xe8d9a8),
-      cBed=new THREE.Color(0x9a8a70),cRock=new THREE.Color(0x8d99a6),cSnow=new THREE.Color(0xf2f7fa);
+      cBed=new THREE.Color(0x9a8a70),cRock=new THREE.Color(0x8d99a6),cSnow=new THREE.Color(0xf2f7fa),
+      cPink=new THREE.Color(0xe9a0be),cPineDark=new THREE.Color(0x2e6b4f),
+      cLitter=new THREE.Color(0x7a5c3e),cFoam=new THREE.Color(0xf6efdc);
   for(var i=0;i<pos.count;i++){
     var X=pos.getX(i)/K+WORLD.w/2,Y=pos.getZ(i)/K+WORLD.h/2;
     var h=terrainH(X,Y);
@@ -5498,12 +5528,20 @@ function buildTerrain(){
       +Math.sin(X*0.53)*Math.cos(Y*0.47)*0.035;
     var spk=Math.sin(X*12.9898+Y*78.233)*43758.5453;spk-=Math.floor(spk);
     cTmp.multiplyScalar(vary*(0.965+spk*0.07));
-    if(b==='flower'&&Math.sin(X*0.23+Y*0.19)>0.72)cTmp.lerp(new THREE.Color(0xe9a0be),0.55);
-    if(b==='pine'&&Math.sin(X*0.17-Y*0.21)>0.6)cTmp.lerp(new THREE.Color(0x2e6b4f),0.5);
+    /* 大尺度斑块：草地深浅成片变化，不再一片均匀色 */
+    var patch=Math.sin(X*0.021+Math.sin(Y*0.017)*2.1)*Math.cos(Y*0.019+Math.sin(X*0.013)*1.7);
+    cTmp.multiplyScalar(1+patch*0.05);
+    if(b==='flower'&&Math.sin(X*0.23+Y*0.19)>0.72)cTmp.lerp(cPink,0.55);
+    if(b==='flower'&&spk>0.93)cTmp.lerp(cPink,0.5); /* 花田碎花点 */
+    if(b==='pine'&&Math.sin(X*0.17-Y*0.21)>0.6)cTmp.lerp(cPineDark,0.5);
+    if(b==='pine'&&spk<0.09)cTmp.lerp(cLitter,0.38); /* 松针落叶层 */
+    if(b==='dune')cTmp.multiplyScalar(1+Math.sin(X*0.34+Y*0.09)*0.035); /* 沙丘波纹 */
     var rd=roadDist(X,Y);
     if(rd<95)cTmp.lerp(cRoad,clamp((95-rd)/20,0,1)*0.94);
+    else if(rd<140)cTmp.lerp(cRoad,clamp((140-rd)/45,0,1)*0.22); /* 路肩尘土晕染 */
     var riverD=Math.abs(X-riverX(Y));
     if(riverD<210)cTmp.lerp(cSand,clamp((210-riverD)/42,0,1)*0.78);
+    if(riverD>142&&riverD<196)cTmp.lerp(cFoam,0.32*(1-Math.abs(riverD-169)/27)); /* 河岸泡沫带 */
     if(h<-0.7)cTmp.lerp(cBed,clamp((-h-0.7)/1.1,0,1)*0.8);
     if(Math.abs(X-CREEK_X)<95&&Math.abs(Y-1510)<430)cTmp.lerp(cBed,0.55);
     if(h>6.5)cTmp.lerp(cRock,clamp((h-6.5)/5,0,1)*0.8);
@@ -5512,7 +5550,7 @@ function buildTerrain(){
   }
   geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
   geo.computeVertexNormals();
-  if(!terrainMat)terrainMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.96,metalness:0});
+  if(!terrainMat)terrainMat=new THREE.MeshStandardMaterial({map:groundDetailTex,vertexColors:true,roughness:0.96,metalness:0});
   var m=new THREE.Mesh(geo,terrainMat);
   m.receiveShadow=true;
   if(terrainMesh){scene.remove(terrainMesh);terrainMesh.geometry.dispose();}
@@ -5536,6 +5574,9 @@ buildTerrain();
     sv.set(radius,height,radius);
     m4.compose(pv,q,sv);
     (i%2?conesB:conesA).setMatrixAt(Math.floor(i/2),m4);
+    var shade=rr(0.82,1.08); /* 远山逐座明暗/色温变化，不再一排同色锥体 */
+    (i%2?conesB:conesA).setColorAt(Math.floor(i/2),
+      new THREE.Color(shade*rr(0.92,1.02),shade,shade*rr(0.98,1.1)));
     pv.y+=height*0.33;
     sv.set(radius*0.24,height*0.26,radius*0.24);
     m4.compose(pv,q,sv);
@@ -5544,23 +5585,71 @@ buildTerrain();
   [conesA,conesB,caps].forEach(function(m){
     m.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     m.instanceMatrix.needsUpdate=true;
+    if(m.instanceColor)m.instanceColor.needsUpdate=true;
     m.computeBoundingSphere();
     scene.add(m);
   });
 })();
-var clouds=[];
+/* 云朵实例化：18 朵云的全部云团合成 1 个 InstancedMesh（旧版约 64 个独立网格
+   = 64 次 draw call），云团更多、双色调（顶亮底灰），每帧只改实例平移分量 */
+var cloudMesh=null,cloudData=[];
 (function makeClouds(){
   var cm=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:0.88,flatShading:true});
-  for(var i=0;i<16;i++){
-    var g=new THREE.Group();
-    var n=3+Math.floor(rnd()*3);
+  var puffs=[];
+  for(var i=0;i<18;i++){
+    var cx=rr(-250,250),cy=rr(46,76),cz=rr(-190,190),n=4+Math.floor(rnd()*3);
+    var speed=0.75+(i%3)*0.35;
     for(var j=0;j<n;j++){
-      var s=new THREE.Mesh(new THREE.IcosahedronGeometry(rr(3,6.5),1),cm);
-      s.position.set(j*rr(3.4,5)-n*2,rr(-0.6,0.9),rr(-2,2));s.scale.y=0.42;g.add(s);
+      var dy=rr(-0.7,1.1);
+      puffs.push({x:cx+j*rr(3.2,4.8)-n*1.9,y:cy+dy,z:cz+rr(-2.2,2.2),
+        s:rr(3,6.8),speed:speed,shade:clamp(0.82+dy*0.14+rnd()*0.1,0.78,1.02)});
     }
-    g.position.set(rr(-240,240),rr(46,74),rr(-180,180));
-    scene.add(g);clouds.push(g);
   }
+  cloudData=puffs;
+  cloudMesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),cm,puffs.length);
+  cloudMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  cloudMesh.frustumCulled=false;
+  var m4=new THREE.Matrix4(),q=new THREE.Quaternion(),pv=new THREE.Vector3(),
+      sv=new THREE.Vector3(),col=new THREE.Color();
+  puffs.forEach(function(d,i){
+    pv.set(d.x,d.y,d.z);sv.set(d.s,d.s*0.42,d.s);
+    m4.compose(pv,q,sv);cloudMesh.setMatrixAt(i,m4);
+    col.setRGB(d.shade,d.shade*0.985,Math.min(1,d.shade*1.03));
+    cloudMesh.setColorAt(i,col);
+  });
+  cloudMesh.instanceMatrix.needsUpdate=true;
+  if(cloudMesh.instanceColor)cloudMesh.instanceColor.needsUpdate=true;
+  scene.add(cloudMesh);
+})();
+/* 天空穹顶：渐变天幕 + 太阳光晕，1 次 draw call、只着色天空像素，
+   深度测试后绘制，被地形挡住的像素不进片元着色器 */
+var skyDome=null,skyUniforms=null;
+(function makeSkyDome(){
+  skyUniforms={
+    topColor:{value:new THREE.Color(0x6fb6dd)},
+    horizonColor:{value:new THREE.Color(0xe8dcbc)},
+    sunDir:{value:new THREE.Vector3(0.5,0.7,0.42)},
+    sunColor:{value:new THREE.Color(0xfff2d8)},
+    sunI:{value:0.6}
+  };
+  var skyMat=new THREE.ShaderMaterial({
+    uniforms:skyUniforms,side:THREE.BackSide,depthWrite:false,fog:false,
+    vertexShader:'varying vec3 vDir;void main(){vDir=position;'+
+      'gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:'varying vec3 vDir;uniform vec3 topColor;uniform vec3 horizonColor;'+
+      'uniform vec3 sunDir;uniform vec3 sunColor;uniform float sunI;'+
+      'void main(){vec3 d=normalize(vDir);'+
+      'float t=pow(1.0-max(d.y,0.0),1.55);'+
+      'vec3 col=mix(topColor,horizonColor,t);'+
+      'float s=max(dot(d,normalize(sunDir)),0.0);'+
+      'col+=sunColor*(pow(s,220.0)*1.1+pow(s,7.0)*0.30)*sunI;'+
+      'gl_FragColor=vec4(col,1.0);\n'+
+      '#include <tonemapping_fragment>\n'+
+      '#include <colorspace_fragment>\n'+'}'
+  });
+  skyDome=new THREE.Mesh(new THREE.SphereGeometry(780,24,14),skyMat);
+  skyDome.frustumCulled=false;skyDome.renderOrder=2;
+  scene.add(skyDome);
 })();
 /* 星空 + 月亮 */
 var starPts=null,moonSprite=null;
@@ -5578,22 +5667,43 @@ var starPts=null,moonSprite=null;
 })();
 
 /* ---- 河流 + 小溪水面（流动纹理） ---- */
-var waterTex=canvasTex(128,128,function(g){
-  g.fillStyle='#3f8fc4';g.fillRect(0,0,128,128);
-  g.strokeStyle='rgba(255,255,255,0.55)';g.lineWidth=3;
-  for(var i=0;i<7;i++){g.beginPath();g.moveTo(0,i*19+6);
-    g.quadraticCurveTo(32,i*19-4,64,i*19+6);g.quadraticCurveTo(96,i*19+16,128,i*19+6);g.stroke();}
-  g.strokeStyle='rgba(160,220,250,0.5)';
-  for(var j=0;j<5;j++){g.beginPath();g.moveTo(0,j*27+14);g.lineTo(128,j*27+8);g.stroke();}
+/* 水面纹理：u 横跨河宽（两岸泡沫带），v 沿流向重复滚动；
+   深浅流纹 + 闪光碎点，同一几何同一 draw call */
+var waterTex=canvasTex(256,256,function(g){
+  var grad=g.createLinearGradient(0,0,256,0);
+  grad.addColorStop(0,'#6fb6d8');grad.addColorStop(0.18,'#3f8fc4');
+  grad.addColorStop(0.5,'#357fb5');grad.addColorStop(0.82,'#3f8fc4');
+  grad.addColorStop(1,'#6fb6d8');
+  g.fillStyle=grad;g.fillRect(0,0,256,256);
+  for(var i=0;i<26;i++){ /* 沿流向的波纹线 */
+    var x=18+Math.random()*220;
+    g.strokeStyle='rgba(255,255,255,'+(0.16+Math.random()*0.3)+')';
+    g.lineWidth=1.4+Math.random()*2.2;
+    g.beginPath();g.moveTo(x,-6);
+    g.quadraticCurveTo(x+7,64,x,128);
+    g.quadraticCurveTo(x-7,192,x,262);g.stroke();
+  }
+  for(var j=0;j<130;j++){ /* 阳光碎闪 */
+    g.fillStyle='rgba(255,255,255,'+(0.25+Math.random()*0.55)+')';
+    g.fillRect(14+Math.random()*228,Math.random()*256,2+Math.random()*7,1.4);
+  }
+  [0,256].forEach(function(edge){ /* 两岸泡沫：扇贝状白边 */
+    for(var k=0;k<34;k++){
+      var y=k*7.6+Math.random()*4,r=5+Math.random()*10;
+      g.fillStyle='rgba(246,252,255,'+(0.35+Math.random()*0.45)+')';
+      g.beginPath();g.ellipse(edge,y,r,r*0.55,0,0,7);g.fill();
+    }
+  });
 });
-waterTex.wrapS=waterTex.wrapT=THREE.RepeatWrapping;
+waterTex.wrapS=THREE.ClampToEdgeWrapping;
+waterTex.wrapT=THREE.RepeatWrapping;
 var waterMat=new THREE.MeshStandardMaterial({map:waterTex,transparent:true,opacity:0.82,roughness:0.22,metalness:0.05});
 (function buildWater(){
   var pts=[],uvs=[],idx=[],steps=64;
   for(var i=0;i<=steps;i++){
     var Y=i/steps*WORLD.h,cx=riverX(Y);
     pts.push(wx(cx-118),-0.62,wz(Y),wx(cx+118),-0.62,wz(Y));
-    uvs.push(0,i*1.4,2.2,i*1.4);
+    uvs.push(0,i*1.4,1,i*1.4); /* u 横跨河宽对齐两岸泡沫带 */
     if(i<steps){var a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
   }
   var geo=new THREE.BufferGeometry();
@@ -5602,6 +5712,8 @@ var waterMat=new THREE.MeshStandardMaterial({map:waterTex,transparent:true,opaci
   geo.setIndex(idx);geo.computeVertexNormals();
   var river=new THREE.Mesh(geo,waterMat);river.receiveShadow=true;scene.add(river);
   var creekMat=waterMat.clone();creekMat.opacity=0.58;
+  var creekTex=waterTex.clone();creekTex.needsUpdate=true;creekTex.repeat.set(1,9);
+  creekMat.map=creekTex;
   var creek=new THREE.Mesh(new THREE.PlaneGeometry(9.5,86),creekMat);
   creek.rotation.x=-Math.PI/2;creek.position.set(wx(CREEK_X),-0.16,wz(1510));
   creek.receiveShadow=true;scene.add(creek);
@@ -5808,7 +5920,7 @@ function setNodeVisible(n,visible,full){
 function refreshNodeColors(){nodes.forEach(function(n){if(n.ready)setNodeVisible(n,true,true);});}
 /* 草丛与野花点缀（纯装饰，实例化） */
 (function decor(){
-  var N=1400,items=[];
+  var N=1750,items=[]; /* 草丛加密：并入同一实例网格，零新增 draw call */
   var tries=0;
   while(items.length<N&&tries<N*8){
     tries++;
@@ -6152,7 +6264,9 @@ pets.forEach(function(p){p.obj=makePet(p);});
 var PMAX=900,pGeo=new THREE.BufferGeometry();
 var pPos=new Float32Array(PMAX*3),pCol=new Float32Array(PMAX*3),
     pSize=new Float32Array(PMAX),pAlpha=new Float32Array(PMAX);
-var particles=[],pCursor=0,pAlive=0,pColorDirty=false;
+/* 粒子池压实架构：存活粒子恒占 [0,pAlive) 稠密区，死亡与末尾存活者交换，
+   每帧只循环/上传存活区（通常几十个），不再扫 900 槽位 + 全量上传四组缓冲 */
+var particles=[],pAlive=0,pColMin=1e9,pColMax=-1,pSizeMin=1e9,pSizeMax=-1;
 pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3).setUsage(THREE.DynamicDrawUsage));
 pGeo.setAttribute('aColor',new THREE.BufferAttribute(pCol,3).setUsage(THREE.DynamicDrawUsage));
 pGeo.setAttribute('aSize',new THREE.BufferAttribute(pSize,1).setUsage(THREE.DynamicDrawUsage));
@@ -6166,15 +6280,19 @@ var pMat=new THREE.ShaderMaterial({
     'void main(){vec2 d=gl_PointCoord-vec2(0.5);float a=smoothstep(0.5,0.08,length(d))*vA;'+
     'if(a<0.01)discard;gl_FragColor=vec4(vC,a);}'
 });
-var points=new THREE.Points(pGeo,pMat);points.frustumCulled=false;scene.add(points);
+var points=new THREE.Points(pGeo,pMat);points.frustumCulled=false;pGeo.setDrawRange(0,0);scene.add(points);
 for(var pi0=0;pi0<PMAX;pi0++){particles.push({life:0,max:1,x:0,y:-80,z:0,vx:0,vy:0,vz:0,grav:0,size:1});pPos[pi0*3+1]=-80;}
 var _pc=new THREE.Color();
 function spawnP3(x,y,z,vx,vy,vz,life,color,size,grav){
-  var p=particles[pCursor];var idx=pCursor;pCursor=(pCursor+1)%PMAX;
-  if(p.life<=0)pAlive++;pColorDirty=true;
+  var idx=pAlive<PMAX?pAlive++:(Math.random()*PMAX)|0; /* 池满时随机顶替一个 */
+  var p=particles[idx];
   p.x=x;p.y=y;p.z=z;p.vx=vx;p.vy=vy;p.vz=vz;p.life=life;p.max=life;p.size=size;p.grav=grav||0;
   _pc.setHex(color);
   pCol[idx*3]=_pc.r;pCol[idx*3+1]=_pc.g;pCol[idx*3+2]=_pc.b;
+  pPos[idx*3]=x;pPos[idx*3+1]=y;pPos[idx*3+2]=z;
+  pSize[idx]=size;pAlpha[idx]=0.95;
+  if(idx<pColMin)pColMin=idx;if(idx>pColMax)pColMax=idx;
+  if(idx<pSizeMin)pSizeMin=idx;if(idx>pSizeMax)pSizeMax=idx;
 }
 function burst3(lx,ly,h,color,n,spd){
   var bx=wx(lx),bz=wz(ly),by=terrainH(lx,ly)+h;
@@ -6185,25 +6303,46 @@ function burst3(lx,ly,h,color,n,spd){
   }
 }
 function updateParticles(dt){
-  if(pAlive===0)return; /* 无存活粒子：零循环零上传（旧版每帧全量上传 900 粒子四组属性） */
-  var alive=0;
-  for(var i=0;i<PMAX;i++){
+  if(pAlive===0&&pColMax<0&&pSizeMax<0)return; /* 无存活无待传：零循环零上传 */
+  for(var i=0;i<pAlive;){
     var p=particles[i];
-    if(p.life>0){
-      p.life-=dt;
-      if(p.life<=0){pAlpha[i]=0;pPos[i*3+1]=-80;continue;}
-      alive++;
-      p.vy-=p.grav*dt;
-      p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
-      pPos[i*3]=p.x;pPos[i*3+1]=p.y;pPos[i*3+2]=p.z;
-      pSize[i]=p.size;pAlpha[i]=clamp(p.life/p.max,0,1)*0.95;
+    p.life-=dt;
+    if(p.life<=0){
+      /* 与末尾存活者交换保持稠密，交换进来的粒子本帧重新处理 */
+      var last=--pAlive;
+      if(i!==last){
+        var q=particles[last];
+        p.x=q.x;p.y=q.y;p.z=q.z;p.vx=q.vx;p.vy=q.vy;p.vz=q.vz;
+        p.life=q.life;p.max=q.max;p.size=q.size;p.grav=q.grav;
+        pCol[i*3]=pCol[last*3];pCol[i*3+1]=pCol[last*3+1];pCol[i*3+2]=pCol[last*3+2];
+        pSize[i]=pSize[last];
+        if(i<pColMin)pColMin=i;if(i>pColMax)pColMax=i;
+        if(i<pSizeMin)pSizeMin=i;if(i>pSizeMax)pSizeMax=i;
+      }
+      pAlpha[last]=0;pPos[last*3+1]=-80;
+      continue;
     }
+    p.vy-=p.grav*dt;
+    p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
+    pPos[i*3]=p.x;pPos[i*3+1]=p.y;pPos[i*3+2]=p.z;
+    pAlpha[i]=clamp(p.life/p.max,0,1)*0.95;
+    i++;
   }
-  pAlive=alive;
-  pGeo.attributes.position.needsUpdate=true;
-  if(pColorDirty){pGeo.attributes.aColor.needsUpdate=true;pColorDirty=false;}
-  pGeo.attributes.aSize.needsUpdate=true;
-  pGeo.attributes.aAlpha.needsUpdate=true;
+  pGeo.setDrawRange(0,pAlive); /* 死粒子不进顶点着色器 */
+  if(pAlive>0){
+    var posAttr=pGeo.attributes.position,alpAttr=pGeo.attributes.aAlpha;
+    if(posAttr.addUpdateRange)posAttr.addUpdateRange(0,pAlive*3);
+    posAttr.needsUpdate=true;
+    if(alpAttr.addUpdateRange)alpAttr.addUpdateRange(0,pAlive);
+    alpAttr.needsUpdate=true;
+  }
+  /* 颜色/尺寸只在出生/交换时变：合并成一段范围上传，不再每帧全量 */
+  if(pColMax>=0){var ca=pGeo.attributes.aColor;
+    if(ca.addUpdateRange)ca.addUpdateRange(pColMin*3,(pColMax-pColMin+1)*3);
+    ca.needsUpdate=true;pColMin=1e9;pColMax=-1;}
+  if(pSizeMax>=0){var sa=pGeo.attributes.aSize;
+    if(sa.addUpdateRange)sa.addUpdateRange(pSizeMin,pSizeMax-pSizeMin+1);
+    sa.needsUpdate=true;pSizeMin=1e9;pSizeMax=-1;}
 }
 
 /* ============ 模拟 ============ */
@@ -6491,8 +6630,9 @@ var _skyC=new THREE.Color(),_fogC=new THREE.Color();
 var _sunDir=new THREE.Vector3(),
     _cGolden=new THREE.Color(0xff9a4e),_cHemiNight=new THREE.Color(0x3a4470),
     _cGroundNight=new THREE.Color(0x2c3048),_cSnowSky=new THREE.Color(0xd8e8f2),
-    _cFogWarm=new THREE.Color(0xffe9bd);
-function updateEnvironment(tNow){
+    _cFogWarm=new THREE.Color(0xffe9bd),_skyTopC=new THREE.Color();
+if(skyUniforms)skyUniforms.sunDir.value=_sunDir; /* 与太阳方向共用同一向量，零拷贝同步 */
+function updateEnvironment(dt,tNow){
   var dl=daylight();
   var sunA=(S.time-0.25)/0.5*Math.PI; /* 日出->日落 */
   var elev=Math.sin(clamp(sunA,0,Math.PI));
@@ -6536,13 +6676,28 @@ function updateEnvironment(tNow){
     if(b.material.emissiveIntensity!=null)
       b.material.emissiveIntensity=0.7+nightGlow*(1.1+Math.sin(tNow*2.4+i*1.3)*0.3);
   });
-  waterTex.offset.y-=0.0035;waterTex.offset.x=Math.sin(tNow*0.24)*0.02;
+  waterTex.offset.y-=dt*0.32; /* 只沿流向滚动，岸边泡沫带不横移 */
   waterMat.opacity=S.season===3?0.62:0.82;
-  clouds.forEach(function(c,i){
-    c.position.x+=S.wind*0.028*(1+i%3*0.4);
-    if(c.position.x>270)c.position.x=-270;
-    c.children.forEach(function(s){s.material.opacity=S.weather==='rain'?0.96:0.86;});
-  });
+  if(cloudMesh){
+    cloudMesh.material.opacity=S.weather==='rain'?0.96:0.86;
+    var carr=cloudMesh.instanceMatrix.array;
+    for(var ci=0;ci<cloudData.length;ci++){
+      var cd=cloudData[ci];
+      cd.x+=S.wind*dt*2.2*cd.speed;
+      if(cd.x>278)cd.x=-278;
+      carr[ci*16+12]=cd.x; /* 只写平移分量 */
+    }
+    cloudMesh.instanceMatrix.needsUpdate=true;
+  }
+  /* 天空穹顶随车移动，颜色/太阳光晕跟随昼夜（uniform 更新，零分配） */
+  if(skyDome){
+    skyDome.position.set(vx3,0,vz3);
+    _skyTopC.copy(_skyC).multiplyScalar(0.72+0.14*dl);
+    skyUniforms.topColor.value.copy(_skyTopC);
+    skyUniforms.horizonColor.value.copy(_fogC);
+    skyUniforms.sunColor.value.copy(sun.color);
+    skyUniforms.sunI.value=dl*(S.weather==='rain'?0.22:1)*(0.35+golden*0.9);
+  }
 }
 
 /* ============ 3D 同步 ============ */
@@ -6629,6 +6784,15 @@ function drawMinimapStatic(){
   for(var ry=0;ry<=WORLD.h;ry+=150){var rx=riverX(ry)*sx;if(ry===0)g.moveTo(rx,0);else g.lineTo(rx,ry*sy);}
   g.stroke();
 }
+/* 小地图标记字形预渲染成小图缓存：刷新时只贴图，不再每 0.22 秒重排 emoji 字形 */
+var mmGlyphs={};
+function mmGlyph(txt){
+  var c=mmGlyphs[txt];
+  if(!c){c=document.createElement('canvas');c.width=c.height=40;
+    var g=c.getContext('2d');g.font='30px serif';g.textAlign='center';g.textBaseline='middle';
+    g.fillText(txt,20,21);mmGlyphs[txt]=c;}
+  return c;
+}
 function drawMinimap(){
   var mw=264,mh=188,sx=mw/WORLD.w,sy=mh/WORLD.h;
   if(!mmStatic)drawMinimapStatic();
@@ -6636,10 +6800,9 @@ function drawMinimap(){
   mmx.drawImage(mmStatic,0,0);
   mmx.fillStyle=S.bridgeDone?'#a9713f':'#e2543e';
   mmx.fillRect(riverX(BRIDGE.y)*sx-11,BRIDGE.y*sy-4,22,8);
-  mmx.font='15px serif';mmx.textAlign='center';
-  landmarks.forEach(function(lm){if(!lm.got)mmx.fillText('✦',lm.x*sx,lm.y*sy+5);});
-  pets.forEach(function(p){if(!p.adopted)mmx.fillText(p.icon,p.x*sx,p.y*sy+6);});
-  mmx.fillText('🏠',TREEHOUSE.x*sx,TREEHOUSE.y*sy+6);
+  landmarks.forEach(function(lm){if(!lm.got)mmx.drawImage(mmGlyph('✦'),lm.x*sx-10,lm.y*sy-10,20,20);});
+  pets.forEach(function(p){if(!p.adopted)mmx.drawImage(mmGlyph(p.icon),p.x*sx-12,p.y*sy-12,24,24);});
+  mmx.drawImage(mmGlyph('🏠'),TREEHOUSE.x*sx-13,TREEHOUSE.y*sy-13,26,26);
   if(guideTarget){mmx.fillStyle='#ffd98f';mmx.beginPath();
     mmx.arc(guideTarget.x*sx,guideTarget.y*sy,6+Math.sin(performance.now()*0.006)*2,0,Math.PI*2);mmx.fill();}
   mmx.strokeStyle='rgba(185,65,46,0.9)';mmx.lineWidth=3;
@@ -6650,7 +6813,11 @@ function drawMinimap(){
   mmx.restore();
 }
 var hudT=0,fpsCount=0,fpsT=0,fpsVal=0,qualityLabel='画质高';
-function setText(el,txt){if(el._t!==txt){el._t=txt;el.textContent=txt;}}
+function setText(el,txt){if(el&&el._t!==txt){el._t=txt;el.textContent=txt;}}
+/* 按钮文案差分：主文案/小字各一个常驻节点，只改文本不重建按钮 DOM */
+function setBtnLabel(id,main,sub){var b=$(id);if(!b)return;
+  if(!b._mEl){b._mEl=b.querySelector('.abMain');b._sEl=b.querySelector('small');}
+  setText(b._mEl,main);setText(b._sEl,sub);}
 function setHtml(el,html){if(el._t!==html){el._t=html;el.innerHTML=html;}}
 function refreshHUD(dt){
   hudT-=dt;fpsCount++;fpsT+=dt;
@@ -6689,19 +6856,18 @@ function refreshHUD(dt){
   var petTxt=pets.filter(function(p){return p.adopted;}).map(function(p){return p.icon+p.name;}).join(' ');
   setText($('moodInfo'),'💛 治愈值 '+Math.floor(S.mood)+' · 明信片 '+S.postcards+'/6'+(petTxt?' · '+petTxt:''));
   /* 加速/驻车按钮文案随状态变（按下反馈只有缩小，不变色） */
-  var boostLabel=boostActive?'飞驰中<small>松开停加速</small>'
-    :boostLocked?'恢复中<small>15% 可再加速</small>':'加速<small>按住 · 耗电</small>';
-  if($('btnBoost').dataset.label!==boostLabel){$('btnBoost').dataset.label=boostLabel;$('btnBoost').innerHTML=boostLabel;}
+  if(boostActive)setBtnLabel('btnBoost','飞驰中','松开停加速');
+  else if(boostLocked)setBtnLabel('btnBoost','恢复中','15% 可再加速');
+  else setBtnLabel('btnBoost','加速','按住 · 耗电');
   $('btnBoost').classList.toggle('pressed',boostHeld||!!keys['shift']);
   $('btnAct').classList.toggle('pressed',actHeld||!!keys['e']);
-  var parkLabel=S.parked?'出发<small>继续旅途</small>'
-    :(er.dl<=0.08&&(boostLocked||pct<=25)?'驻车<small>休息恢复电量</small>':'驻车<small>休息看风景</small>');
-  if($('btnPark').dataset.label!==parkLabel){$('btnPark').dataset.label=parkLabel;$('btnPark').innerHTML=parkLabel;}
+  if(S.parked)setBtnLabel('btnPark','出发','继续旅途');
+  else if(er.dl<=0.08&&(boostLocked||pct<=25))setBtnLabel('btnPark','驻车','休息恢复电量');
+  else setBtnLabel('btnPark','驻车','休息看风景');
   var it=S.started?nearestInteract():null,pr=$('prompt');
   if(it&&!panelOpen){if(pr.style.display!=='block')pr.style.display='block';setText(pr,interactLabel(it));}
   else if(pr.style.display!=='none')pr.style.display='none';
-  var actLabel=it?interactLabel(it).split('·')[0]+'<small>按住边开边采</small>':'采集<small>按住边开边采</small>';
-  if($('btnAct').dataset.label!==actLabel){$('btnAct').dataset.label=actLabel;$('btnAct').innerHTML=actLabel;}
+  setBtnLabel('btnAct',it?interactLabel(it).split('·')[0].trim():'采集','按住边开边采');
   document.body.classList.toggle('driving',S.started&&Math.abs(S.van.speed)>80&&!panelOpen);
   if(guideTarget&&S.started&&!S.guideHidden){
     var d=Math.hypot(guideTarget.x-S.van.x,guideTarget.y-S.van.y)/10;
@@ -7095,7 +7261,7 @@ function validateSave(d){
   n.guideHidden=bool(d.guideHidden,false);
   n.guideSkip=d.guideSkip===undefined?0:int(d.guideSkip,0,999,'引导进度不对');
   n.camMode=d.camMode===undefined?0:int(d.camMode,0,2,'视角不对');
-  n.soundOn=bool(d.soundOn,false);
+  n.soundOn=bool(d.soundOn,true); /* 旧存档没记音乐开关时默认开；显式关过的存档仍尊重 */
   n.bridgeDone=bool(d.bridgeDone,undefined,'修桥状态不对');
   n.homecoming=bool(d.homecoming,false);
   n.crops=[];
@@ -7140,9 +7306,8 @@ function applySave(n){
   n.pets.forEach(function(p,i){pets[i].adopted=p.adopted;pets[i].x=p.x;pets[i].y=p.y;pets[i].ang=p.ang;});
   n.landmarks.forEach(function(g,i){landmarks[i].got=g;landmarkObjs[i].beam.visible=!g;});
   camMode=n.camMode;camState.ang=S.van.ang;
-  soundOn=n.soundOn;
-  var sb=$('btnSound');
-  if(sb){sb.textContent=soundOn?'♪':'🔇';sb.classList.toggle('onBtn',soundOn);sb.setAttribute('aria-pressed',soundOn?'true':'false');}
+  soundOn=n.soundOn;syncSoundBtn();
+  if(soundOn)startMusicIfOn();
   boostLocked=S.battery<=0.01;battWarned=false;boostActive=false;
   homeEggArmed=!S.homecoming; /* 已回家的存档不再重复弹横幅，未回家的重新武装 */
   resetInputs();
@@ -7243,6 +7408,25 @@ function runSmokeTests(){
     if(resChips[0].textContent.indexOf(String(Math.floor(S.inv.wood)))<0)throw new Error('资源芯片数值未更新');
     S.inv.wood-=3;refreshRes();
   });
+  t('音乐默认开启且按钮同步',function(){
+    var d=parseSaveCode(snapshot);delete d.soundOn;
+    if(validateSave(d).soundOn!==true)throw new Error('旧存档无音乐字段时未默认开');
+    var b=$('btnSound');
+    if(b.getAttribute('aria-pressed')!==String(soundOn))throw new Error('音乐按钮状态与开关不一致');
+    if(b.textContent!==(soundOn?'♪':'🔇'))throw new Error('音乐按钮图标与开关不一致');
+  });
+  t('粒子池压实稠密',function(){
+    var before=pAlive;
+    burst3(S.van.x,S.van.y,1.6,0xffd98f,16,2.6);
+    if(pAlive<Math.min(PMAX,before+16))throw new Error('粒子出生未入池');
+    updateParticles(0.016);
+    if(pGeo.drawRange.count!==pAlive)throw new Error('粒子绘制范围与存活数不一致');
+    for(var i=0;i<pAlive;i++)if(particles[i].life<=0)throw new Error('存活区混入死粒子');
+  });
+  t('云朵单实例网格',function(){
+    if(!cloudMesh||!cloudMesh.isInstancedMesh)throw new Error('云朵未实例化');
+    if(cloudMesh.count!==cloudData.length||cloudData.length<60)throw new Error('云团数量不对');
+  });
   try{importSave(snapshot);}catch(e){}
   window.__smokeResults=results;
   if(window.console)console.log('[拾光旅人冒烟测试]\n'+results.join('\n'));
@@ -7251,29 +7435,68 @@ function runSmokeTests(){
 
 /* ============ 湿泥车辙路 + 路边蕨类蘑菇粉花（视频氛围） ============ */
 (function roadRibbons(){
-  var mudTex=canvasTex(256,256,function(g){
-    g.fillStyle='#86643f';g.fillRect(0,0,256,256);
-    for(var i=0;i<900;i++){
-      g.fillStyle='rgba('+(90+Math.random()*80|0)+','+(64+Math.random()*54|0)+','+(38+Math.random()*36|0)+',0.5)';
-      g.beginPath();g.ellipse(Math.random()*256,Math.random()*256,2+Math.random()*9,1.5+Math.random()*5,Math.random()*3,0,7);g.fill();
+  var mudTex=canvasTex(512,512,function(g){
+    /* 路面细节全进纹理：湿泥底、双车辙、中央草带、边缘碎石、裂纹、水洼反光，
+       几何与 draw call 不变 */
+    g.fillStyle='#86643f';g.fillRect(0,0,512,512);
+    for(var b=0;b<46;b++){ /* 大块干湿斑 */
+      g.fillStyle='rgba('+(100+Math.random()*70|0)+','+(74+Math.random()*48|0)+','+(44+Math.random()*30|0)+',0.35)';
+      g.beginPath();g.ellipse(Math.random()*512,Math.random()*512,26+Math.random()*80,16+Math.random()*52,Math.random()*3,0,7);g.fill();
     }
-    [92,164].forEach(function(x){ /* 双车辙湿泥反光，对齐车轮距 */
-      var grad=g.createLinearGradient(x-30,0,x+30,0);
+    for(var i=0;i<3200;i++){ /* 砂砾颗粒 */
+      g.fillStyle='rgba('+(90+Math.random()*110|0)+','+(64+Math.random()*80|0)+','+(38+Math.random()*50|0)+','+(0.3+Math.random()*0.45)+')';
+      g.beginPath();g.ellipse(Math.random()*512,Math.random()*512,1.5+Math.random()*5,1+Math.random()*3.4,Math.random()*3,0,7);g.fill();
+    }
+    [184,328].forEach(function(x){ /* 双车辙湿泥反光，对齐车轮距 */
+      var grad=g.createLinearGradient(x-62,0,x+62,0);
       grad.addColorStop(0,'rgba(80,58,38,0)');
-      grad.addColorStop(0.5,'rgba(66,46,30,0.88)');
+      grad.addColorStop(0.5,'rgba(62,42,26,0.9)');
       grad.addColorStop(1,'rgba(80,58,38,0)');
-      g.fillStyle=grad;g.fillRect(x-30,0,60,256);
-      g.fillStyle='rgba(230,238,240,0.34)';g.fillRect(x-7,0,14,256);
+      g.fillStyle=grad;g.fillRect(x-62,0,124,512);
+      g.fillStyle='rgba(230,238,240,0.30)';g.fillRect(x-13,0,26,512);
+      g.fillStyle='rgba(255,255,255,0.20)';g.fillRect(x-4,0,7,512);
     });
-    g.fillStyle='rgba(240,246,248,0.20)';
-    for(var p=0;p<14;p++){g.beginPath();
-      g.ellipse(40+Math.random()*176,Math.random()*256,10+Math.random()*26,4+Math.random()*8,0,0,7);g.fill();}
-    var edge=g.createLinearGradient(0,0,256,0);
-    edge.addColorStop(0,'rgba(90,140,70,0.85)');edge.addColorStop(0.14,'rgba(90,140,70,0)');
-    edge.addColorStop(0.86,'rgba(90,140,70,0)');edge.addColorStop(1,'rgba(90,140,70,0.85)');
-    g.fillStyle=edge;g.fillRect(0,0,256,256);
+    /* 中央草带：两辙之间长草，乡间土路的标志 */
+    var cg=g.createLinearGradient(216,0,296,0);
+    cg.addColorStop(0,'rgba(96,140,72,0)');cg.addColorStop(0.5,'rgba(96,140,72,0.5)');
+    cg.addColorStop(1,'rgba(96,140,72,0)');
+    g.fillStyle=cg;g.fillRect(216,0,80,512);
+    g.lineWidth=1.6;
+    for(var t=0;t<420;t++){
+      var tx=226+Math.random()*60,ty=Math.random()*512;
+      g.strokeStyle='rgba('+(70+Math.random()*50|0)+','+(125+Math.random()*60|0)+',62,'+(0.35+Math.random()*0.4)+')';
+      g.beginPath();g.moveTo(tx,ty);g.lineTo(tx+(Math.random()*6-3),ty-5-Math.random()*8);g.stroke();
+    }
+    for(var p=0;p<20;p++){ /* 水洼：天光反光 */
+      var px=90+Math.random()*332,py=Math.random()*512,pr=16+Math.random()*44;
+      var pg=g.createRadialGradient(px,py,2,px,py,pr);
+      pg.addColorStop(0,'rgba(238,246,250,0.5)');pg.addColorStop(0.75,'rgba(200,222,235,0.28)');
+      pg.addColorStop(1,'rgba(200,222,235,0)');
+      g.fillStyle=pg;g.beginPath();g.ellipse(px,py,pr,pr*0.5,0.2,0,7);g.fill();
+    }
+    g.strokeStyle='rgba(52,36,22,0.5)';g.lineWidth=1.4;
+    for(var c=0;c<26;c++){ /* 干裂纹 */
+      var cx2=Math.random()*512,cy2=Math.random()*512;
+      g.beginPath();g.moveTo(cx2,cy2);
+      for(var seg=0;seg<4;seg++){cx2+=(Math.random()*36-18);cy2+=(Math.random()*36-18);g.lineTo(cx2,cy2);}
+      g.stroke();
+    }
+    [26,486].forEach(function(ex){ /* 路缘碎石带 */
+      for(var st=0;st<120;st++){
+        var sx=ex+(Math.random()*44-22),sy=Math.random()*512,sr=2+Math.random()*5.5;
+        g.fillStyle='rgba('+(140+Math.random()*70|0)+','+(132+Math.random()*60|0)+','+(112+Math.random()*44|0)+',0.85)';
+        g.beginPath();g.ellipse(sx,sy,sr,sr*0.72,Math.random()*3,0,7);g.fill();
+        g.fillStyle='rgba(255,255,255,0.28)';
+        g.beginPath();g.ellipse(sx-sr*0.3,sy-sr*0.3,sr*0.4,sr*0.28,0,0,7);g.fill();
+      }
+    });
+    var edge=g.createLinearGradient(0,0,512,0); /* 路缘草晕染进路面 */
+    edge.addColorStop(0,'rgba(90,140,70,0.9)');edge.addColorStop(0.13,'rgba(90,140,70,0)');
+    edge.addColorStop(0.87,'rgba(90,140,70,0)');edge.addColorStop(1,'rgba(90,140,70,0.9)');
+    g.fillStyle=edge;g.fillRect(0,0,512,512);
   });
   mudTex.wrapS=mudTex.wrapT=THREE.RepeatWrapping;
+  mudTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); /* 掠射角下路面不糊 */
   var roadMat=new THREE.MeshStandardMaterial({map:mudTex,roughness:0.58,metalness:0.04,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   ROADS.forEach(function(rawPts){
@@ -7321,7 +7544,7 @@ function runSmokeTests(){
     return placed;
   }
   var fernItems=[];
-  scatterAlongRoad(900,function(x,y){
+  scatterAlongRoad(1050,function(x,y){
     _e.set(rr(-0.24,0.24),rnd()*6.28,rr(-0.24,0.24));_q.setFromEuler(_e);
     var s=rr(0.5,1.2);_sv.set(s,s*rr(0.75,1.1),s);
     _pv.set(wx(x),terrainH(x,y)+0.42*s,wz(y));
@@ -7330,9 +7553,19 @@ function runSmokeTests(){
     _col.multiplyScalar(rr(0.85,1.15));
     fernItems.push({x:x,y:y,m:_m4.clone(),c:_col.clone()});
   });
+  /* 路边石块：压扁的锥体 + 石色，并入蕨类同一实例网格，零新增 draw call */
+  scatterAlongRoad(420,function(x,y){
+    _e.set(0,rnd()*6.28,0);_q.setFromEuler(_e);
+    var s=rr(0.32,0.85);_sv.set(s,s*0.34,s*rr(0.7,1.1));
+    _pv.set(wx(x),terrainH(x,y)+0.16*s,wz(y));
+    _m4.compose(_pv,_q,_sv);
+    _col.setHex([0x9a958a,0x8a8478,0xa8a294,0x7d7668][Math.floor(rnd()*4)]);
+    _col.multiplyScalar(rr(0.85,1.12));
+    fernItems.push({x:x,y:y,m:_m4.clone(),c:_col.clone()});
+  });
   chunkedDecor(new THREE.ConeGeometry(1.45,1.15,7),flatMat(0xffffff,0.95),fernItems,false);
   var mushCapItems=[],mushStemItems=[];
-  scatterAlongRoad(220,function(x,y){
+  scatterAlongRoad(270,function(x,y){
     var s=rr(0.45,1.25),baseY=terrainH(x,y);
     _e.set(0,rnd()*6.28,0);_q.setFromEuler(_e);_sv.set(s,s,s);
     _pv.set(wx(x),baseY+0.4*s,wz(y));_m4.compose(_pv,_q,_sv);
@@ -7344,7 +7577,7 @@ function runSmokeTests(){
   chunkedDecor(new THREE.CylinderGeometry(0.14,0.2,0.8,7),mat(0xf6ead2,0.9),mushStemItems,false,false);
   chunkedDecor(new THREE.ConeGeometry(0.52,0.55,9),flatMat(0xffffff,0.85),mushCapItems,false,false);
   var flowerItems=[];
-  scatterAlongRoad(550,function(x,y){
+  scatterAlongRoad(700,function(x,y){
     var s=rr(0.7,1.6);
     _e.set(0,rnd()*6.28,0);_q.setFromEuler(_e);_sv.set(s,s*0.75,s);
     _pv.set(wx(x),terrainH(x,y)+0.55*s,wz(y));
@@ -7516,11 +7749,8 @@ $('btnPark').addEventListener('click',function(){
   chime(S.parked?440:659);
 });
 $('btnSound').addEventListener('click',function(){
-  ensureAudio();soundOn=!soundOn;
-  $('btnSound').textContent=soundOn?'♪':'🔇';
-  $('btnSound').classList.toggle('onBtn',soundOn);
-  $('btnSound').setAttribute('aria-pressed',soundOn?'true':'false');
-  if(soundOn){padChord();toast('♪ 舒缓氛围音乐开');}
+  ensureAudio();soundOn=!soundOn;syncSoundBtn();
+  if(soundOn){padTimer=5.2;padChord();toast('♪ 舒缓氛围音乐开');}
   else toast('🔇 氛围音乐关');
 });
 $('guideSkip').addEventListener('click',function(){S.guideSkip++;updateGuide(true);});
@@ -7546,7 +7776,7 @@ $('btnFull').addEventListener('click',function(){
 });
 $('go').addEventListener('click',function(){
   $('start').style.display='none';S.started=true;document.body.classList.add('playing');
-  try{ensureAudio();}catch(e){}
+  try{startMusicIfOn();}catch(e){} /* 启程手势内起乐，音乐默认开 */
   try{goFullscreen(false);}catch(e){}
   try{takeAutoSnapshot('start');}catch(e){}
   toast('🚐 空车启程！跟着金色箭头采集木材石料<br><small>🌲 树木可穿行不会卡路 · 前方小溪直接趟过去</small>',4200);
@@ -7613,7 +7843,7 @@ function frame(now){
     }
     updateCamera(dt,tNow);
     syncVisuals(dt,tNow);
-    updateEnvironment(tNow);
+    updateEnvironment(dt,tNow);
     updateParticles(dt);
     updateLOD(dt);
     if(frameNo%2===0)renderer.shadowMap.needsUpdate=true;
@@ -7634,6 +7864,7 @@ function frame(now){
 }
 refreshModules();
 refreshRes();
+syncSoundBtn();
 updateGuide(true);
 $('verTag').textContent='版本 '+GAME_VERSION+' · 画质高锁定 · 帧率跟随屏幕刷新率';
 if(window.location&&window.location.hash==='#smoke')runSmokeTests();
